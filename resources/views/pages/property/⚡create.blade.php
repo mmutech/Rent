@@ -85,15 +85,9 @@ new class extends Component
 
     public function createProperty(): void
     {
-        $validated = $this->validate();
+        abort_unless(auth()->user()->hasPermissionTo('create-property'), 403);
 
-        $user = Auth::user();
-        $compound = Compound::find($validated['compound_id']);
-        
-        if (!$user->hasRole('Admin') && $compound->created_by !== $user->id) {
-            session()->flash('error', 'You do not have permission to add properties to this compound.');
-            return;
-        }
+        $validated = $this->validate();
 
         $validated['created_by'] = Auth::id();
 
@@ -116,12 +110,18 @@ new class extends Component
 
         session()->flash('success', 'Property created successfully.');
 
-        $this->redirectRoute('property.index', navigate: true);
+        if (auth()->user()->can('view-property')) {
+            $this->redirectRoute('property.index', navigate: true);
+        } else {
+            $this->redirectRoute('profile.edit', navigate: true);
+        }
     }
 
     // Remove a temporary image before upload
     public function removeImage($index)
     {
+        abort_unless(auth()->user()->hasPermissionTo('create-property'), 403);
+
         unset($this->images[$index]);
         $this->images = array_values($this->images);
         
@@ -134,7 +134,14 @@ new class extends Component
     // Set primary image
     public function setPrimaryImage($index)
     {
+        abort_unless(auth()->user()->hasPermissionTo('create-property'), 403);
+
         $this->tempPrimaryImageIndex = $index;
+    }
+
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('create-property'), 403);
     }
 
     public function mount()
@@ -153,7 +160,6 @@ new class extends Component
         } else {
             // Non-admin users see only their own records
             $this->compounds = Compound::where('is_active', true)
-                ->where('created_by', $user->id)
                 ->get();
             
             $this->categories = PropertyCategory::all();
@@ -172,11 +178,13 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('property.index')" variant="ghost" icon="arrow-left">
-                Back to Property
-            </flux:button>
-        </div>
+        @can('view-property')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('property.index')" variant="ghost" icon="arrow-left">
+                    Back to Property
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Flash Messages -->
@@ -224,7 +232,7 @@ new class extends Component
                 <div class="mb-4">
                     <flux:heading size="md">Property Images</flux:heading>
                     <flux:text class="mt-1 text-sm">
-                        Upload up to 10 images. First image will be primary by default (max 5MB each).
+                        Upload up to 10 images. First image will be primary by default (max 2MB each).
                     </flux:text>
                 </div>
 
@@ -267,7 +275,9 @@ new class extends Component
 
             <div class="flex items-center gap-2">
                 <flux:button type="submit" variant="primary">Create Property</flux:button>
-                <flux:button :href="route('property.index')" variant="ghost">Cancel</flux:button>
+                @can('view-property')
+                    <flux:button :href="route('property.index')" variant="ghost">Cancel</flux:button>
+                @endcan
             </div>
         </form>
     </div>

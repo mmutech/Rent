@@ -1,118 +1,132 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white dark:bg-zinc-800">
-        <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:sidebar.header>
-                <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
-                <flux:sidebar.collapse class="lg:hidden" />
-            </flux:sidebar.header>
+    <body class="h-dvh overflow-hidden bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+        @php
+            $navGroups = [
+                __('Platform') => [
+                    ['label' => __('Dashboard'), 'icon' => 'home', 'route' => 'dashboard', 'active' => 'dashboard', 'permission' => 'view-dashboard'],
+                ],
+                __('Main') => [
+                    ['label' => __('Compound'), 'icon' => 'building-office-2', 'route' => 'compound.index', 'active' => 'compound.*', 'permission' => 'view-compound'],
+                    ['label' => __('Properties'), 'icon' => 'home-modern', 'route' => 'property.index', 'active' => 'property.*', 'permission' => 'view-property'],
+                    ['label' => __('Tenants'), 'icon' => 'user-group', 'route' => 'tenant.index', 'active' => 'tenant.*', 'permission' => 'view-tenant'],
+                    ['label' => __('Bookings'), 'icon' => 'calendar-days', 'route' => 'booking.index', 'active' => 'booking.*', 'permission' => 'view-booking'],
+                    ['label' => __('Payments'), 'icon' => 'banknotes', 'route' => 'payment.index', 'active' => 'payment.*', 'active_exclude' => 'payment.checkout', 'permission' => 'view-payment'],
+                    ['label' => __('Pay Online'), 'icon' => 'credit-card', 'route' => 'payment.checkout', 'active' => 'payment.checkout', 'permission' => 'create-payment'],
+                    ['label' => __('Invoices'), 'icon' => 'document-text', 'route' => 'invoice.index', 'active' => 'invoice.*', 'permission' => 'view-invoice'],
+                    ['label' => __('Leases'), 'icon' => 'document-duplicate', 'route' => 'lease.index', 'active' => 'lease.*', 'permission' => 'view-lease'],
+                    ['label' => __('Agents'), 'icon' => 'user-circle', 'route' => 'agent.index', 'active' => 'agent.*', 'permission' => 'view-agent'],
+                    ['label' => __('Maintenance Requests'), 'icon' => 'wrench-screwdriver', 'route' => 'maintenance.index', 'active' => 'maintenance.*', 'permission' => 'view-maintenance-request'],
+                ],
+            ];
 
-            <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid mb-2">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
-                    </flux:sidebar.item>
-                </flux:sidebar.group>
+            $navItems = array_merge(...array_values($navGroups));
+            $settingsItem = ['label' => __('Settings'), 'icon' => 'cog', 'route' => 'profile.edit', 'active' => ['profile.edit', 'appearance.edit', 'security.edit', 'settings.payment-providers', 'settings.roles', 'settings.permissions']];
+            $homeUrl = auth()->user()->can('view-dashboard') ? route('dashboard') : route('profile.edit');
+        @endphp
 
-                <flux:sidebar.group :heading="__('Main')" class="grid">
-                    <flux:sidebar.item icon="building-office-2" :href="route('compound.index')" :current="request()->routeIs('compound.index')" wire:navigate>
-                        {{ __('Compound') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="home-modern" :href="route('property.index')" :current="request()->routeIs('property.index')" wire:navigate>
-                        {{ __('Properties') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="user-group" :href="route('tenant.index')" :current="request()->routeIs('tenant.index')" wire:navigate>
-                        {{ __('Tenants') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="calendar-days" :href="route('booking.index')" :current="request()->routeIs('booking.index')" wire:navigate>
-                        {{ __('Bookings') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="banknotes" :href="route('property.index')" :current="request()->routeIs('property.index')" wire:navigate>
-                        {{ __('Payments') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="user-circle" :href="route('property.index')" :current="request()->routeIs('property.index')" wire:navigate>
-                        {{ __('Agents') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="wrench-screwdriver" :href="route('property.index')" :current="request()->routeIs('property.index')" wire:navigate>
-                        {{ __('Maintenance Request') }}
-                    </flux:sidebar.item>
-                </flux:sidebar.group>
-            </flux:sidebar.nav>
+        <div class="flex h-dvh flex-col overflow-hidden lg:flex-row">
+            {{-- Mobile header: just the brand and a button that reveals the menus --}}
+            <div data-print-hide class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+                <x-app-logo :href="$homeUrl" wire:navigate />
 
-            <flux:spacer />
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button
+                        variant="ghost"
+                        icon="bars-3"
+                        aria-label="{{ __('Open navigation menu') }}"
+                        data-test="mobile-menu-button"
+                    />
 
-            <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/laravel/livewire-starter-kit" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
+                    <flux:menu class="grid w-[min(24rem,calc(100vw-2rem))] max-w-none grid-cols-2 gap-1 p-2" style="max-height: none; overflow: visible;">
+                        @foreach ([...$navItems, $settingsItem] as $item)
+                            @if (! isset($item['permission']) || auth()->user()->can($item['permission']))
+                                <flux:menu.item :href="route($item['route'])" :icon="$item['icon']" wire:navigate>
+                                    {{ $item['label'] }}
+                                </flux:menu.item>
+                            @endif
+                        @endforeach
 
-                <flux:sidebar.item icon="book-open-text" href="https://laravel.com/docs/starter-kits#livewire" target="_blank">
-                    {{ __('Documentation') }}
-                </flux:sidebar.item>
-            </flux:sidebar.nav>
+                        <flux:menu.separator class="col-span-full" />
 
-            <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
-        </flux:sidebar>
+                        <form method="POST" action="{{ route('logout') }}" class="col-span-full">
+                            @csrf
+                            <flux:menu.item
+                                as="button"
+                                type="submit"
+                                icon="arrow-right-start-on-rectangle"
+                                class="w-full cursor-pointer"
+                                data-test="logout-button"
+                            >
+                                {{ __('Log out') }}
+                            </flux:menu.item>
+                        </form>
+                    </flux:menu>
+                </flux:dropdown>
+            </div>
 
-        <!-- Mobile User Menu -->
-        <flux:header class="lg:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
+            {{-- Desktop static sidebar: fixed height, no scrolling --}}
+            <aside class="hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-e border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:flex">
+                <div class="px-0 pb-4">
+                    <x-app-logo :href="$homeUrl" wire:navigate />
+                </div>
 
-            <flux:spacer />
-
-            <flux:dropdown position="top" align="end">
-                <flux:profile
-                    :initials="auth()->user()->initials()"
-                    icon-trailing="chevron-down"
-                />
-
-                <flux:menu>
-                    <flux:menu.radio.group>
-                        <div class="p-0 text-sm font-normal">
-                            <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                                <flux:avatar
-                                    :name="auth()->user()->name"
-                                    :initials="auth()->user()->initials()"
-                                />
-
-                                <div class="grid flex-1 text-start text-sm leading-tight">
-                                    <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
-                                    <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
-                                </div>
+                <nav aria-label="{{ __('Main navigation') }}" class="flex flex-col gap-6">
+                    @foreach ($navGroups as $heading => $items)
+                        @php($visibleItems = array_filter($items, fn (array $item): bool => auth()->user()->can($item['permission'])))
+                        @if ($visibleItems !== [])
+                            <div class="grid gap-1">
+                                <flux:subheading class="px-3 pb-1 text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                    {{ $heading }}
+                                </flux:subheading>
+                                @foreach ($visibleItems as $item)
+                                    @php($isActive = request()->routeIs($item['active']) && (! isset($item['active_exclude']) || ! request()->routeIs($item['active_exclude'])))
+                                    <a
+                                        href="{{ route($item['route']) }}"
+                                        wire:navigate
+                                        @class([
+                                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                                            'bg-accent/10 text-accent dark:bg-accent/20 dark:text-accent-content' => $isActive,
+                                            'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white' => ! $isActive,
+                                        ])
+                                    >
+                                        <flux:icon :name="$item['icon']" class="size-5 shrink-0" />
+                                        <span class="truncate">{{ $item['label'] }}</span>
+                                    </a>
+                                @endforeach
                             </div>
-                        </div>
-                    </flux:menu.radio.group>
+                        @endif
+                    @endforeach
+                </nav>
 
-                    <flux:menu.separator />
+                <div class="mt-auto grid gap-1 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <a
+                        href="{{ route('profile.edit') }}"
+                        wire:navigate
+                        @class([
+                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                            'bg-accent/10 text-accent dark:bg-accent/20 dark:text-accent-content' => request()->routeIs(...$settingsItem['active']),
+                            'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white' => ! request()->routeIs(...$settingsItem['active']),
+                        ])
+                    >
+                        <flux:icon name="cog" class="size-5 shrink-0" />
+                        {{ __('Settings') }}
+                    </a>
 
-                    <flux:menu.radio.group>
-                        <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
-                            {{ __('Settings') }}
-                        </flux:menu.item>
-                    </flux:menu.radio.group>
+                    <x-desktop-user-menu :name="auth()->user()->name" />
+                </div>
+            </aside>
 
-                    <flux:menu.separator />
-
-                    <form method="POST" action="{{ route('logout') }}" class="w-full">
-                        @csrf
-                        <flux:menu.item
-                            as="button"
-                            type="submit"
-                            icon="arrow-right-start-on-rectangle"
-                            class="w-full cursor-pointer"
-                            data-test="logout-button"
-                        >
-                            {{ __('Log out') }}
-                        </flux:menu.item>
-                    </form>
-                </flux:menu>
-            </flux:dropdown>
-        </flux:header>
-
-        {{ $slot }}
+            {{-- Only the content area is scrollable --}}
+            <main class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+                <div class="mx-auto w-full max-w-7xl">
+                    {{ $slot }}
+                </div>
+            </main>
+        </div>
 
         @persist('toast')
             <flux:toast.group>

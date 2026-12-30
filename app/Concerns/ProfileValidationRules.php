@@ -22,6 +22,27 @@ trait ProfileValidationRules
     }
 
     /**
+     * Get the validation rules for optional identity fields collected at registration.
+     *
+     * @return array<string, array<int, ValidationRule|array<mixed>|string>>
+     */
+    protected function identityRules(?int $userId = null): array
+    {
+        return [
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-()]+$/'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'nin' => [
+                'nullable',
+                'string',
+                'digits:11',
+                $userId === null
+                    ? Rule::unique(User::class)
+                    : Rule::unique(User::class)->ignore($userId),
+            ],
+        ];
+    }
+
+    /**
      * Get the validation rules used to validate user names.
      *
      * @return array<int, ValidationRule|array<mixed>|string>

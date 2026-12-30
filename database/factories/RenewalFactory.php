@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Booking;
 use App\Models\Renewal;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,8 +21,8 @@ class RenewalFactory extends Factory
     {
         return [
             'renewal_number' => Renewal::generateRenewalNumber(),
-            'booking_id' => $this->faker->numberBetween(1, 10),
-            'user_id' => $this->faker->numberBetween(1, 10),
+            'booking_id' => Booking::factory(),
+            'user_id' => User::factory(),
             'old_end_date' => $this->faker->dateTimeBetween('-1 month', 'now'),
             'new_end_date' => $this->faker->dateTimeBetween('+3 months', '+6 months'),
             'new_rent_amount' => $this->faker->randomFloat(2, 100, 1000),

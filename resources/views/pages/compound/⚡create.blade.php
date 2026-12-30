@@ -68,6 +68,11 @@ new class extends Component
         ];
     }
 
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('create-compound'), 403);
+    }
+
     public function mount()
     {
         if (!auth()->user()->hasPermissionTo('create-compound')) {
@@ -77,6 +82,8 @@ new class extends Component
 
     public function createCompound(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('create-compound'), 403);
+
         $validated = $this->validate();
         
         $validated['created_by'] = Auth::id();
@@ -87,7 +94,11 @@ new class extends Component
 
         session()->flash('success', 'Compound created successfully.');
 
-        $this->redirectRoute('compound.index', navigate: true);
+        if (auth()->user()->can('view-compound')) {
+            $this->redirectRoute('compound.index', navigate: true);
+        } else {
+            $this->redirectRoute('profile.edit', navigate: true);
+        }
     }
 };
 ?>
@@ -102,11 +113,13 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('compound.index')" variant="ghost" icon="arrow-left">
-                Back to Compounds
-            </flux:button>
-        </div>
+        @can('view-compound')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('compound.index')" variant="ghost" icon="arrow-left">
+                    Back to Compounds
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Form -->
@@ -145,7 +158,9 @@ new class extends Component
 
             <div class="flex items-center gap-2">
                 <flux:button type="submit" variant="primary">Create Compound</flux:button>
-                <flux:button :href="route('compound.index')" variant="ghost">Cancel</flux:button>
+                @can('view-compound')
+                    <flux:button :href="route('compound.index')" variant="ghost">Cancel</flux:button>
+                @endcan
             </div>
         </form>
     </div>

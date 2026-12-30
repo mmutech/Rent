@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Database\Factories\CompoundFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Compound extends Model
 {
+    /** @use HasFactory<CompoundFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -31,17 +33,43 @@ class Compound extends Model
         'zip_code',
         'is_active',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
-    public function properties()
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'fence_walled' => 'boolean',
+            'gated' => 'boolean',
+            'security_guard' => 'boolean',
+            'cctv' => 'boolean',
+            'street_lights' => 'boolean',
+            'playground' => 'boolean',
+            'total_properties' => 'integer',
+            'latitude' => 'decimal:2',
+            'longitude' => 'decimal:2',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    /** @return HasMany<Property, $this> */
+    public function properties(): HasMany
     {
         return $this->hasMany(Property::class);
     }
 
-    public function createdBy()
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
 }

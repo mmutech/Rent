@@ -21,6 +21,11 @@ new class extends Component
     public $images = [];
     public $primaryImage = null;
 
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('view-property'), 403);
+    }
+
     public function mount(Property $property)
     {
         $user = Auth::user();
@@ -33,10 +38,6 @@ new class extends Component
         $this->property = Property::with(['images', 'compound', 'category', 'primaryImage', 'createdBy'])
             ->findOrFail($property->id);
         
-        // Check if user can view this unit
-        if ($user->id !== $this->property->created_by && !$user->hasRole('Admin')) {
-            abort(403, 'You are not authorized to view this unit.');
-        }
 
         // Load related data
         if ($this->property->compound_id) {
@@ -143,9 +144,11 @@ new class extends Component
             <flux:button :href="route('property.index')" variant="ghost" icon="arrow-left" size="sm">
                 Back to Properties
             </flux:button>
-            <flux:button :href="route('property.edit', $property->id)" variant="primary" icon="pencil-square" size="sm">
-                Edit
-            </flux:button>
+            @can('update-property')
+                <flux:button :href="route('property.edit', $property->id)" variant="primary" icon="pencil-square" size="sm">
+                    Edit
+                </flux:button>
+            @endcan
         </div>
     </div>
 
@@ -172,7 +175,7 @@ new class extends Component
                         @foreach($images as $image)
                             <div class="relative cursor-pointer overflow-hidden rounded-lg border-2 {{ $image['is_primary'] ? 'border-blue-500' : 'border-transparent' }} hover:border-blue-300">
                                 <img src="{{ $image['image_url'] }}" 
-                                     alt="Property image" 
+                                     alt="Image of {{ $property->title }}" 
                                      class="h-20 w-full object-cover"
                                      onerror="this.onerror=null; this.src='{{ asset('images/placeholder.jpg') }}';" />
                                 @if($image['is_primary'])

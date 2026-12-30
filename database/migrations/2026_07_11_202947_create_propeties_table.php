@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignId('category_id');
             $table->string('title');
             $table->text('description')->nullable();
-            $table->double('amount', 15, 2);
+            $table->decimal('amount', 15, 2);
             $table->integer('bedrooms');
             $table->integer('bathrooms')->nullable();
             $table->integer('kitchens')->nullable();

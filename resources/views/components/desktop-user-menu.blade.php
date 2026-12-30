@@ -1,8 +1,12 @@
-<flux:dropdown position="bottom" align="start">
-    <flux:sidebar.profile
-        :name="auth()->user()->name"
+@props([
+    'name' => null,
+])
+
+<flux:dropdown position="bottom" align="end" {{ $attributes }}>
+    <flux:profile
+        :name="$name"
         :initials="auth()->user()->initials()"
-        icon:trailing="chevrons-up-down"
+        icon:trailing="chevron-down"
         data-test="sidebar-menu-button"
     />
 

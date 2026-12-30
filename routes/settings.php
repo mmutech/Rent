@@ -16,6 +16,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'password.confirm',
         ])
         ->name('security.edit');
+
+    Route::livewire('settings/payment-providers', 'pages::settings.payment-providers')
+        ->middleware('can:manage-settings')
+        ->name('settings.payment-providers');
+
+    Route::livewire('settings/roles', 'pages::settings.roles')
+        ->middleware('can:view-role')
+        ->name('settings.roles');
+
+    Route::livewire('settings/permissions', 'pages::settings.permissions')
+        ->middleware('can:view-permission')
+        ->name('settings.permissions');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

@@ -74,9 +74,14 @@ new class extends Component
             'compound_id.exists' => 'Selected compound does not exist.',
             'category_id.exists' => 'Selected property category does not exist.',
             'images.*.image' => 'Each file must be an image.',
-            'images.*.max' => 'Each image must not exceed 1MB.',
+            'images.*.max' => 'Each image must not exceed 2MB.',
             'images.max' => 'You can upload a maximum of 10 images.',
         ];
+    }
+
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('update-property'), 403);
     }
 
     public function mount(Property $property)
@@ -90,10 +95,6 @@ new class extends Component
         // Load the property with its images
         $this->property = Property::with('images')->findOrFail($property->id);
         
-        // Check authorization
-        if ($user->id !== $this->property->created_by && !$user->hasRole('Admin')) {
-            abort(403, 'You are not authorized to edit this property.');
-        }
 
         // Fill the form with existing data
         $this->title = $this->property->title;
@@ -124,7 +125,6 @@ new class extends Component
             $this->categories = PropertyCategory::all();
         } else {
             $this->compounds = Compound::where('is_active', true)
-                ->where('created_by', $user->id)
                 ->get();
             $this->categories = PropertyCategory::all();
         }
@@ -156,6 +156,8 @@ new class extends Component
 
     public function updateProperty(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-property'), 403);
+
         $validated = $this->validate();
         $validated['updated_by'] = Auth::id();
 
@@ -167,7 +169,7 @@ new class extends Component
             // Handle existing images to delete
             if (!empty($this->imagesToDelete)) {
                 foreach ($this->imagesToDelete as $imageId) {
-                    $image = PropertyImage::find($imageId);
+                    $image = PropertyImage::where('property_id', $this->property->id)->find($imageId);
                     if ($image) {
                         // Only delete local files, not external URLs
                         if (!filter_var($image->image_path, FILTER_VALIDATE_URL)) {
@@ -183,12 +185,12 @@ new class extends Component
                 $hasPrimary = PropertyImage::where('property_id', $this->property->id)
                     ->where('is_primary', true)
                     ->exists();
+                $newPrimaryIndex = $hasPrimary ? null : $this->tempPrimaryImageIndex;
 
                 foreach ($this->images as $index => $image) {
                     $path = $image->store('properties/' . $this->property->id, 'public');
-                    
-                    $isPrimary = (!$hasPrimary && $index === 0) || 
-                                ($index === $this->tempPrimaryImageIndex && $hasPrimary);
+
+                    $isPrimary = $index === $newPrimaryIndex;
                     
                     PropertyImage::create([
                         'property_id' => $this->property->id,
@@ -200,11 +202,17 @@ new class extends Component
         });
 
         session()->flash('success', 'Property updated successfully.');
-        $this->redirectRoute('property.index', $this->property->id, navigate: true);
+        if (auth()->user()->can('view-property')) {
+            $this->redirectRoute('property.show', $this->property, navigate: true);
+        } else {
+            $this->redirectRoute('profile.edit', navigate: true);
+        }
     }
 
     public function removeImage($index)
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-property'), 403);
+
         unset($this->images[$index]);
         $this->images = array_values($this->images);
         
@@ -215,12 +223,16 @@ new class extends Component
 
     public function setPrimaryImage($index)
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-property'), 403);
+
         $this->tempPrimaryImageIndex = $index;
     }
 
     public function removeExistingImage($imageId)
     {
-        $image = PropertyImage::find($imageId);
+        abort_unless(auth()->user()->hasPermissionTo('update-property'), 403);
+
+        $image = PropertyImage::where('property_id', $this->property->id)->find($imageId);
         if ($image) {
             if ($image->is_primary) {
                 $newPrimary = PropertyImage::where('property_id', $this->property->id)
@@ -244,12 +256,18 @@ new class extends Component
 
     public function setExistingImageAsPrimary($imageId)
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-property'), 403);
+
+        $targetImage = PropertyImage::where('property_id', $this->property->id)->find($imageId);
+        if (! $targetImage) {
+            return;
+        }
+
         PropertyImage::where('property_id', $this->property->id)
             ->where('is_primary', true)
             ->update(['is_primary' => false]);
-        
-        PropertyImage::where('id', $imageId)
-            ->update(['is_primary' => true]);
+
+        $targetImage->update(['is_primary' => true]);
         
         foreach ($this->existingImages as &$image) {
             $image['is_primary'] = ($image['id'] == $imageId);
@@ -269,11 +287,13 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('property.index')" variant="ghost" icon="arrow-left" size="sm">
-                Back to Properties
-            </flux:button>
-        </div>
+        @can('view-property')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('property.index')" variant="ghost" icon="arrow-left" size="sm">
+                    Back to Properties
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Form -->
@@ -326,7 +346,7 @@ new class extends Component
                         @foreach($existingImages as $image)
                             <div class="relative rounded-lg border border-neutral-200 p-2 dark:border-neutral-700">
                                 <img src="{{ $image['image_url'] ?? Storage::url($image['image_path']) }}" 
-                                    alt="Property image" 
+                                    alt="Existing image for {{ $property->title }}"
                                     class="h-32 w-full rounded-lg object-cover" 
                                     onerror="this.onerror=null; this.src='{{ asset('images/placeholder.jpg') }}';" />
                                 
@@ -339,6 +359,7 @@ new class extends Component
                                     <button type="button" 
                                             wire:click="removeExistingImage({{ $image['id'] }})"
                                             wire:confirm="Are you sure you want to remove this image?"
+                                            aria-label="Remove existing image"
                                             class="text-sm text-red-600 hover:text-red-800">
                                         ✕
                                     </button>
@@ -359,7 +380,7 @@ new class extends Component
                 <div class="mb-4">
                     <flux:heading size="md">Add New Images</flux:heading>
                     <flux:text class="mt-1 text-sm">
-                        Upload up to 10 images. Max 1MB each.
+                        Upload up to 10 images. Max 2MB each.
                     </flux:text>
                 </div>
 
@@ -385,6 +406,7 @@ new class extends Component
                                     </button>
                                     <button type="button" 
                                             wire:click="removeImage({{ $index }})"
+                                            aria-label="Remove new image"
                                             class="text-sm text-red-600 hover:text-red-800">
                                         ✕
                                     </button>
@@ -402,7 +424,9 @@ new class extends Component
 
             <div class="flex items-center gap-2">
                 <flux:button type="submit" variant="primary">Update Property</flux:button>
-                <flux:button :href="route('property.index')" variant="ghost">Cancel</flux:button>
+                @can('view-property')
+                    <flux:button :href="route('property.index')" variant="ghost">Cancel</flux:button>
+                @endcan
             </div>
         </form>
     </div>

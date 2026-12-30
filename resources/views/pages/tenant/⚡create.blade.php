@@ -1,11 +1,14 @@
 <?php
 
+use App\Actions\Bookings\ManageBookingReservation;
 use App\Models\User;
 use App\Models\NextOfKin;
 use App\Models\Property;
 use App\Models\Booking;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
@@ -13,9 +16,9 @@ new class extends Component
 {
     public string $name = '';
     public string $email = '';
-    public string $phone = '';
-    public string $address = '';
-    public string $nin = '';
+    public ?string $phone = null;
+    public ?string $address = null;
+    public ?string $nin = null;
 
     public string $nok_name = '';
     public string $nok_email = '';
@@ -41,9 +44,9 @@ new class extends Component
             // Tenant fields
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:20', 'unique:users,phone'],
-            'address' => ['required', 'string', 'max:255'],
-            'nin' => ['required', 'string', 'size:11', 'unique:users,nin'], // NIN is typically 11 digits
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-()]+$/', 'unique:users,phone'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'nin' => ['nullable', 'string', 'digits:11', 'unique:users,nin'],
             
             // Next of Kin fields
             'nok_name' => ['required', 'string', 'max:255'],
@@ -98,6 +101,8 @@ new class extends Component
 
     public function createTenant(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('create-tenant'), 403);
+
         $this->isProcessing = true;
 
         try {
@@ -110,12 +115,11 @@ new class extends Component
                 $tenant = User::create([
                     'name' => $validated['name'],
                     'email' => $validated['email'],
-                    'nin' => $validated['nin'],
-                    'address' => $validated['address'],
-                    'phone' => $validated['phone'],
+                    'nin' => $validated['nin'] ?? null,
+                    'address' => $validated['address'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
                     'password' => Hash::make($password),
                     'is_active' => true,
-                    'created_by' => Auth::id(),
                 ]);
 
                 // Assign the Tenant role
@@ -136,35 +140,45 @@ new class extends Component
                 $property = Property::with('category')->findOrFail($validated['property_id']);
 
                 // Calculate total price (example: rent * months)
-                $startDate = \Carbon\Carbon::parse($validated['start_date']);
-                $endDate = \Carbon\Carbon::parse($validated['end_date']);
+                $startDate = \Carbon\CarbonImmutable::parse($validated['start_date']);
+                $endDate = \Carbon\CarbonImmutable::parse($validated['end_date']);
                 $months = $startDate->diffInMonths($endDate);
                 $totalPrice = $property->amount * ($months > 0 ? $months : 1);
 
-                // Create the Booking
-                Booking::create([
+                // Create a 30-minute reservation pending payment
+                app(ManageBookingReservation::class)->createReservation([
                     'user_id' => $tenant->id,
-                    'property_id' => $validated['property_id'],
-                    'agent_id' => $validated['agent_id'] ?? Auth::id(),
+                    'property_id' => $property->id,
+                    'agent_id' => $validated['agent_id'] ?? null,
                     'start_date' => $validated['start_date'],
                     'end_date' => $validated['end_date'],
                     'total_price' => $totalPrice,
-                    'status' => 'Pending',
+                    'updated_by' => Auth::id(),
                 ]);
 
             });
 
             session()->flash('success', 'Tenant created successfully.');
 
-            $this->redirectRoute('tenant.index', navigate: true);
+            if (auth()->user()->can('view-tenant')) {
+                $this->redirectRoute('tenant.index', navigate: true);
+            } else {
+                $this->redirectRoute('profile.edit', navigate: true);
+            }
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            throw $e;
+        } finally {
             $this->isProcessing = false;
-            throw $e; // Or handle gracefully
         }
+    }
 
-        $this->isProcessing = false;
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('create-tenant'), 403);
     }
 
     public function mount()
@@ -188,8 +202,6 @@ new class extends Component
 
         // If user is not Admin, only show properties they created
         if (!$user->hasRole('Admin')) {
-            $query->where('created_by', $user->id);
-            $query2->where('created_by', $user->id);
         }
 
         $this->properties = $query->get();
@@ -199,6 +211,8 @@ new class extends Component
     // Helper method to clear form
     public function resetForm(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('create-tenant'), 403);
+
         $this->reset([
             'name', 'email', 'phone', 'address', 'nin',
             'nok_name', 'nok_email', 'relationship', 
@@ -230,11 +244,13 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('tenant.index')" variant="ghost" icon="arrow-left">
-                Back to Tenants
-            </flux:button>
-        </div>
+        @can('view-tenant')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('tenant.index')" variant="ghost" icon="arrow-left">
+                    Back to Tenants
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Form -->
@@ -308,7 +324,9 @@ new class extends Component
 
             <div class="flex items-center gap-2">
                 <flux:button type="submit" variant="primary">Create Tenant</flux:button>
-                <flux:button :href="route('property.index')" variant="ghost">Cancel</flux:button>
+                @can('view-tenant')
+                    <flux:button :href="route('tenant.index')" variant="ghost">Cancel</flux:button>
+                @endcan
             </div>
         </form>
     </div>

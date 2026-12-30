@@ -1,11 +1,14 @@
 <?php
 
+use App\Actions\Bookings\ManageBookingReservation;
 use App\Models\Booking;
+use App\Models\Renewal;
 use App\Models\User;
 use App\Models\Property;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
@@ -27,6 +30,11 @@ new class extends Component
     public $paymentStatus = 'Unpaid';
 
     public ?Booking $selectedBooking = null;
+
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('view-booking'), 403);
+    }
 
     public function mount(Booking $booking)
     {
@@ -51,9 +59,9 @@ new class extends Component
 
         $this->bookingId = $this->booking->id;
 
-        // Check authorization
-        if ($user->id !== $this->booking->created_by && !$user->hasRole('Admin')) {
-            abort(403, 'You are not authorized to view this booking.');
+        if ($this->booking->isReservationExpired()) {
+            app(ManageBookingReservation::class)->expireDue();
+            $this->booking->refresh();
         }
 
         // Set related data
@@ -67,17 +75,45 @@ new class extends Component
     }
 
     /**
+     * Refresh booking data from storage (used by reservation countdown polling).
+     */
+    public function refreshState(): void
+    {
+        abort_unless(auth()->user()->hasPermissionTo('view-booking'), 403);
+
+        if ($this->booking->status === Booking::STATUS_PENDING && $this->booking->isReservationExpired()) {
+            app(ManageBookingReservation::class)->expireDue();
+        }
+
+        $this->booking->refresh()->load([
+            'user',
+            'property',
+            'property.compound',
+            'property.category',
+            'agent',
+            'payments',
+            'invoice',
+            'lease',
+        ]);
+        $this->tenant = $this->booking->user;
+        $this->property = $this->booking->property;
+        $this->compound = $this->property?->compound;
+        $this->agent = $this->booking->agent;
+        $this->loadPaymentStats();
+    }
+
+    /**
      * Load payment statistics
      */
     private function loadPaymentStats(): void
     {
         $this->totalPayments = $this->booking->payments()->count();
         $this->totalPaid = $this->booking->payments()
-            ->where('status', 'completed')
+            ->where('status', 'Completed')
             ->sum('amount');
-        
+
         $this->remainingBalance = $this->booking->total_price - $this->totalPaid;
-        
+
         if ($this->remainingBalance <= 0) {
             $this->paymentStatus = 'Paid';
         } elseif ($this->totalPaid > 0) {
@@ -85,6 +121,22 @@ new class extends Component
         } else {
             $this->paymentStatus = 'Unpaid';
         }
+    }
+
+    public function isHoldingReservation(): bool
+    {
+        return $this->booking->status === Booking::STATUS_PENDING
+            && $this->booking->reservation_expires_at !== null
+            && ! $this->booking->reservation_expires_at->isPast();
+    }
+
+    public function getReservationCountdown(): string
+    {
+        $seconds = $this->booking->remainingReservationSeconds();
+        $minutes = intdiv($seconds, 60);
+        $remainingSeconds = $seconds % 60;
+
+        return sprintf('%dm %02ds', $minutes, $remainingSeconds);
     }
 
     /**
@@ -96,6 +148,7 @@ new class extends Component
             'Pending' => 'bg-yellow-500',
             'Confirmed' => 'bg-blue-500',
             'Cancelled' => 'bg-red-500',
+            'Expired' => 'bg-zinc-500',
             default => 'bg-gray-500',
         };
     }
@@ -106,9 +159,10 @@ new class extends Component
     public function getStatusLabel($status): string
     {
         return match($status) {
-            'Pending' => 'Pending',
+            'Pending' => $this->isHoldingReservation() ? 'Reserved (Awaiting Payment)' : 'Pending',
             'Confirmed' => 'Confirmed',
             'Cancelled' => 'Cancelled',
+            'Expired' => 'Expired',
             default => ucfirst(str_replace('_', ' ', $status)),
         };
     }
@@ -131,7 +185,7 @@ new class extends Component
      */
     public function getFormattedPrice($amount): string
     {
-        return '₦' . number_format($amount, 2);
+        return '₦' . number_format((float) $amount, 2);
     }
 
     /**
@@ -228,7 +282,33 @@ new class extends Component
      */
     public function confirmDelete(): void
     {
-        $this->dispatch('confirm-delete', bookingId: $this->booking->id);
+        abort_unless(auth()->user()->hasPermissionTo('delete-booking'), 403);
+
+        $this->selectedBooking = $this->booking;
+        Flux::modal('delete-booking')->show();
+    }
+
+    public function delete(): void
+    {
+        abort_unless(auth()->user()->hasPermissionTo('delete-booking'), 403);
+
+        if ($this->booking->payments()->exists() || $this->booking->invoice()->exists() || $this->booking->lease()->exists() || Renewal::where('booking_id', $this->booking->id)->exists()) {
+            session()->flash('error', 'This booking has related records and cannot be deleted.');
+            Flux::modal('delete-booking')->close();
+
+            return;
+        }
+
+        $this->booking->delete();
+        Flux::modal('delete-booking')->close();
+
+        session()->flash('success', 'Booking deleted successfully.');
+
+        if (auth()->user()->can('view-booking')) {
+            $this->redirectRoute('booking.index', navigate: true);
+        } else {
+            $this->redirectRoute('profile.edit', navigate: true);
+        }
     }
 
     /**
@@ -263,6 +343,7 @@ new class extends Component
             'Active' => 'check-circle',
             'Completed' => 'check',
             'Cancelled' => 'x-circle',
+            'Expired' => 'clock',
             'Overdue' => 'exclamation-triangle',
             default => 'question-mark-circle',
         };
@@ -273,29 +354,31 @@ new class extends Component
      */
     public function confirmBooking(int $id): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-booking'), 403);
+
         $this->selectedBooking = Booking::findOrFail($id);
         Flux::modal('confirm-booking')->show();
     }
 
     public function confirm(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-booking'), 403);
+
         if (! $this->selectedBooking) {
             return;
         }
 
-        $this->selectedBooking->update([
-            'status' => 'Confirmed',
-            'confirmed_at' => now(),
-            'updated_by' => auth()->id(),
-        ]);
+        try {
+            app(ManageBookingReservation::class)->confirm($this->selectedBooking);
+            $this->selectedBooking->update(['updated_by' => auth()->id()]);
+
+            session()->flash('success', 'Booking confirmed and reservation secured.');
+        } catch (ValidationException $e) {
+            session()->flash('error', $e->validator->errors()->first());
+        }
 
         Flux::modal('confirm-booking')->close();
-
-        session()->flash(
-            'success',
-            'Booking Confirm successfully.'
-        );
-
+        $this->refreshState();
         $this->reset('selectedBooking');
     }
 
@@ -304,35 +387,33 @@ new class extends Component
      */
     public function confirmCancel(int $id): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-booking'), 403);
+
         $this->selectedBooking = Booking::findOrFail($id);
         Flux::modal('cancel-booking')->show();
     }
 
     public function cancel(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-booking'), 403);
+
         if (! $this->selectedBooking) {
             return;
         }
 
-        $this->selectedBooking->update([
-            'status' => 'Cancelled',
-            'cancelled_at' => now(),
-            'updated_by' => auth()->id(),
-        ]);
+        app(ManageBookingReservation::class)->cancel($this->selectedBooking, Auth::id());
 
         Flux::modal('cancel-booking')->close();
 
-        session()->flash(
-            'success',
-            'Booking Cancel successfully.'
-        );
+        session()->flash('success', 'Booking cancelled. Property reservation released.');
 
+        $this->refreshState();
         $this->reset('selectedBooking');
     }
 };
 ?>
 
-<div class="flex h-full w-full flex-1 flex-col gap-4">
+<div class="flex h-full w-full flex-1 flex-col gap-4" @if($booking->status === 'Pending') wire:poll.15s="refreshState" @endif>
     <!-- Header -->
     <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -369,6 +450,47 @@ new class extends Component
 
     <!-- Flash Messages -->
     <x-flash-message />
+
+    @if($this->isHoldingReservation())
+        <flux:callout variant="warning" icon="clock" heading="Property reserved — complete payment within 30 minutes">
+            <flux:text>
+                This property is reserved for <strong>{{ $tenant->name ?? 'this tenant' }}</strong> and returns to <strong>Available</strong> if no payment is completed.
+                Time remaining: <strong class="font-mono" data-test="reservation-countdown">{{ $this->getReservationCountdown() }}</strong>
+                (expires at {{ $booking->reservation_expires_at->format('M d, Y H:i') }}).
+            </flux:text>
+            @can('create-payment')
+                @php($pendingGatewayPayment = $booking->payments->first(fn ($p) => $p->status === 'Pending' && $p->payment_provider_id !== null))
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @if($pendingGatewayPayment && auth()->user()->can('view-payment'))
+                        <flux:button variant="primary" icon="arrow-path" size="sm" :href="route('payment.gateway', $pendingGatewayPayment)" wire:navigate>
+                            Continue Pending Payment (₦{{ number_format((float) $pendingGatewayPayment->amount, 2) }})
+                        </flux:button>
+                        <flux:button variant="outline" icon="credit-card" size="sm" :href="route('payment.checkout', ['booking' => $booking->id])" wire:navigate>
+                            New Payment
+                        </flux:button>
+                    @else
+                        <flux:button variant="primary" icon="credit-card" size="sm" :href="route('payment.checkout', ['booking' => $booking->id])" wire:navigate>
+                            Make Payment Now
+                        </flux:button>
+                    @endif
+                </div>
+            @endcan
+        </flux:callout>
+    @elseif($booking->status === 'Expired')
+        <flux:callout variant="secondary" icon="clock" heading="Reservation expired">
+            <flux:text>
+                No payment was completed within {{ \App\Models\Booking::RESERVATION_DURATION_MINUTES }} minutes of booking, so this reservation expired
+                and the property is available again.
+            </flux:text>
+            @can('create-booking')
+                <div class="mt-3">
+                    <flux:button variant="primary" icon="plus" size="sm" :href="route('booking.create', ['property' => $booking->property_id])" wire:navigate>
+                        Book Again
+                    </flux:button>
+                </div>
+            @endcan
+        </flux:callout>
+    @endif
 
     <!-- Stats Overview -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -502,9 +624,18 @@ new class extends Component
             <div class="mt-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
                 <div class="flex items-center justify-between mb-4">
                     <flux:heading size="lg">Payments</flux:heading>
-                    <flux:button variant="primary" icon="plus" size="sm">
-                        Add Payment
-                    </flux:button>
+                    @can('create-payment')
+                        @if(in_array($booking->status, ['Pending', 'Confirmed'], true))
+                            <div class="flex flex-wrap gap-2">
+                                <flux:button variant="primary" icon="credit-card" size="sm" :href="route('payment.checkout', ['booking' => $booking->id])" wire:navigate>
+                                    Pay Online
+                                </flux:button>
+                                <flux:button variant="outline" icon="plus" size="sm" :href="route('payment.create', ['booking' => $booking->id])" wire:navigate>
+                                    Record Payment
+                                </flux:button>
+                            </div>
+                        @endif
+                    @endcan
                 </div>
 
                 <!-- Payment Progress -->
@@ -539,12 +670,19 @@ new class extends Component
                                         <td class="px-4 py-3 text-sm">{{ $payment->payment_method ?? 'N/A' }}</td>
                                         <td class="px-4 py-3 text-sm">
                                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium 
-                                                {{ $payment->status === 'completed' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' }}">
+                                                {{ $payment->status === 'Completed' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : ($payment->status === 'Failed' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400') }}">
                                                 {{ ucfirst($payment->status) }}
                                             </span>
                                         </td>
                                         <td class="px-4 py-3 text-center">
-                                            <flux:button size="xs" variant="ghost" icon="eye" />
+                                            <div class="flex items-center justify-center gap-1">
+                                                @can('view-payment')
+                                                    @if($payment->status === 'Pending' && $payment->payment_provider_id)
+                                                        <flux:button size="xs" variant="ghost" icon="arrow-path" aria-label="Resume payment" :href="route('payment.gateway', $payment)" wire:navigate />
+                                                    @endif
+                                                    <flux:button size="xs" variant="ghost" icon="eye" aria-label="View payment" :href="route('payment.show', $payment)" wire:navigate />
+                                                @endcan
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -601,11 +739,13 @@ new class extends Component
                         </div>
                     </div>
 
-                    <div class="mt-3">
-                        <flux:button variant="ghost" icon="eye" size="sm" :href="route('tenant.show', $tenant->id)" class="w-full">
-                            View Tenant Profile
-                        </flux:button>
-                    </div>
+                    @can('view-tenant')
+                        <div class="mt-3">
+                            <flux:button variant="ghost" icon="eye" size="sm" :href="route('tenant.show', $tenant->id)" class="w-full">
+                                View Tenant Profile
+                            </flux:button>
+                        </div>
+                    @endcan
                 @else
                     <flux:text class="text-neutral-500">No tenant assigned.</flux:text>
                 @endif
@@ -655,11 +795,13 @@ new class extends Component
                         </div>
                     </div>
 
-                    <div class="mt-3">
-                        <flux:button variant="ghost" icon="eye" size="sm" :href="route('property.show', $property->id)" class="w-full">
-                            View Property Details
-                        </flux:button>
-                    </div>
+                    @can('view-property')
+                        <div class="mt-3">
+                            <flux:button variant="ghost" icon="eye" size="sm" :href="route('property.show', $property->id)" class="w-full">
+                                View Property Details
+                            </flux:button>
+                        </div>
+                    @endcan
                 @else
                     <flux:text class="text-neutral-500">No property assigned.</flux:text>
                 @endif
@@ -694,19 +836,21 @@ new class extends Component
                 <flux:heading size="lg" class="mb-4">Actions</flux:heading>
                 
                 <div class="flex flex-col gap-2">
-                    @if(in_array($booking->status, ['Pending', 'Confirmed']))
-                        <flux:button variant="primary" icon="check" size="sm" class="w-full"  wire:click="confirmBooking({{ $booking->id }})">
-                            Confirm Booking
-                        </flux:button>
-                    @endif
-                    
-                    @if(in_array($booking->status, ['Pending', 'Confirmed', 'Active']))
-                        <flux:button variant="danger" icon="x-circle" size="sm" class="w-full" wire:click="confirmCancel({{ $booking->id }})">
-                            Cancel Booking
-                        </flux:button>
-                    @endif
-                    
-                    <flux:button variant="primary" icon="printer" size="sm" class="w-full">
+                    @can('update-booking')
+                        @if($booking->status === 'Pending')
+                            <flux:button variant="primary" icon="check" size="sm" class="w-full"  wire:click="confirmBooking({{ $booking->id }})">
+                                Confirm Booking
+                            </flux:button>
+                        @endif
+
+                        @if(in_array($booking->status, ['Pending', 'Confirmed'], true))
+                            <flux:button variant="danger" icon="x-circle" size="sm" class="w-full" wire:click="confirmCancel({{ $booking->id }})">
+                                Cancel Booking
+                            </flux:button>
+                        @endif
+                    @endcan
+
+                    <flux:button variant="primary" icon="printer" size="sm" class="w-full" onclick="window.print()">
                         Print Booking
                     </flux:button>
                     
@@ -735,23 +879,22 @@ new class extends Component
                     </flux:heading>
                     <flux:text class="mt-2">
                         Are you sure you want to confirm
-                        <strong class="text-neutral-900 dark:text-white">{{ $selectedBooking?->name }}</strong>?
+                        <strong class="text-neutral-900 dark:text-white">{{ $selectedBooking?->booking_reference }}</strong>?
                     </flux:text>
-                    <div class="mt-2 rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
-                        <flux:text class="text-sm text-red-600 dark:text-red-400">
-                            ⚠️ This action cannot be undone.
+                    <div class="mt-2 rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
+                        <flux:text class="text-sm text-blue-600 dark:text-blue-400">
+                            Confirming secures this booking and stops the 30-minute reservation timer.
                         </flux:text>
                     </div>
                 </div>
             </div>
 
             <div class="flex justify-end gap-2">
-                <flux:button
-                    variant="ghost"
-                    x-on:click="$flux.modal('confirm-booking').close()"
-                >
-                    Cancel
-                </flux:button>
+                <flux:modal.close>
+                    <flux:button variant="ghost">
+                        Cancel
+                    </flux:button>
+                </flux:modal.close>
 
                 <flux:button
                     variant="primary"
@@ -785,23 +928,22 @@ new class extends Component
                     </flux:heading>
                     <flux:text class="mt-2">
                         Are you sure you want to cancel
-                        <strong class="text-neutral-900 dark:text-white">{{ $selectedBooking?->name }}</strong>?
+                        <strong class="text-neutral-900 dark:text-white">{{ $selectedBooking?->booking_reference }}</strong>?
                     </flux:text>
                     <div class="mt-2 rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
                         <flux:text class="text-sm text-red-600 dark:text-red-400">
-                            ⚠️ This action cannot be undone.
+                            This action cannot be undone.
                         </flux:text>
                     </div>
                 </div>
             </div>
 
             <div class="flex justify-end gap-2">
-                <flux:button
-                    variant="ghost"
-                    x-on:click="$flux.modal('cancel-booking').close()"
-                >
-                    Cancel
-                </flux:button>
+                <flux:modal.close>
+                    <flux:button variant="ghost">
+                        Cancel
+                    </flux:button>
+                </flux:modal.close>
 
                 <flux:button
                     variant="danger"
@@ -815,6 +957,39 @@ new class extends Component
                     <span wire:loading>
                         Canceling...
                     </span>
+                </flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
+    <!-- Delete Modal -->
+    <flux:modal name="delete-booking" class="md:w-96">
+        <div class="space-y-6">
+            <div class="flex items-start gap-4">
+                <div class="flex-shrink-0 rounded-full bg-red-100 p-2 dark:bg-red-900/30">
+                    <flux:icon name="trash" class="size-6 text-red-600 dark:text-red-400" />
+                </div>
+                <div>
+                    <flux:heading size="lg">Delete Booking</flux:heading>
+                    <flux:text class="mt-2">
+                        Are you sure you want to delete
+                        <strong class="text-neutral-900 dark:text-white">{{ $selectedBooking?->booking_reference ?? $booking->booking_reference }}</strong>?
+                    </flux:text>
+                    <div class="mt-2 rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
+                        <flux:text class="text-sm text-red-600 dark:text-red-400">
+                            This action cannot be undone.
+                        </flux:text>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost">Cancel</flux:button>
+                </flux:modal.close>
+
+                <flux:button variant="danger" icon="trash" wire:click="delete" wire:loading.attr="disabled">
+                    Delete Booking
                 </flux:button>
             </div>
         </div>

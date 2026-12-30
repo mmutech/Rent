@@ -2,11 +2,14 @@
 
 namespace Database\Factories;
 
+use App\Models\Compound;
 use App\Models\Property;
+use App\Models\PropertyCategory;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<Unit>
+ * @extends Factory<Property>
  */
 class PropertyFactory extends Factory
 {
@@ -18,8 +21,8 @@ class PropertyFactory extends Factory
     public function definition(): array
     {
         return [
-            'compound_id' => $this->faker->numberBetween(1, 5),
-            'category_id' => $this->faker->numberBetween(1, 5),
+            'compound_id' => Compound::factory(),
+            'category_id' => PropertyCategory::factory(),
             'title' => $this->faker->unique()->word(),
             'description' => $this->faker->sentence(),
             'amount' => $this->faker->randomFloat(2, 100, 1000),
@@ -29,7 +32,8 @@ class PropertyFactory extends Factory
             'living_rooms' => $this->faker->numberBetween(1, 2),
             'parking_spaces' => $this->faker->numberBetween(0, 2),
             'status' => $this->faker->randomElement(['Available', 'Reserved', 'Occupied', 'Under_Maintenance']),
-            'created_by' => $this->faker->numberBetween(1, 10),
+            'created_by' => User::factory(),
+            'updated_by' => null,
         ];
     }
 }

@@ -2,9 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
@@ -15,12 +14,12 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $admin = User::create([
-            'name' => 'Muhammad Usman',
+            'name' => 'System Admin',
             'email' => 'admin@rent.com',
             'nin' => '12345678901',
             'address' => 'Test Address',
             'phone' => '00000000000',
-            'password' => Hash::make('password')
+            'password' => Hash::make('password'),
         ]);
         $admin->assignRole('Admin');
 
@@ -31,6 +30,6 @@ class UserSeeder extends Seeder
         User::factory()->tenant()->count(20)->create();
 
         User::factory()->agent()->count(10)->create();
-        
+
     }
 }

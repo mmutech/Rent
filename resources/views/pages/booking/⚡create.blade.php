@@ -1,10 +1,11 @@
 <?php
 
+use App\Actions\Bookings\ManageBookingReservation;
 use App\Models\User;
 use App\Models\Property;
 use App\Models\Booking;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
@@ -19,8 +20,10 @@ new class extends Component
     public $start_date;
     public $end_date;
     public $total_price;
-    public $status = 'Pending';
+    public $status = Booking::STATUS_PENDING;
     public $notes;
+    public bool $isTenant = false;
+    public int $reservationMinutes = Booking::RESERVATION_DURATION_MINUTES;
 
     // Additional properties
     public $tenants = [];
@@ -60,14 +63,20 @@ new class extends Component
         ];
     }
 
-    public function mount()
+    public function boot(): void
     {
-        // Check permission
-        if (!auth()->user()->hasPermissionTo('create-booking')) {
+        abort_unless(auth()->user()?->hasPermissionTo('create-booking'), 403);
+    }
+
+    public function mount(): void
+    {
+        if (! auth()->user()->hasPermissionTo('create-booking')) {
             abort(403);
         }
 
         $user = Auth::user();
+
+        $this->isTenant = $user->hasRole('Tenant') && ! $user->hasRole('Admin');
 
         // Load tenants (users with Tenant role)
         $this->tenants = User::role('Tenant')
@@ -75,15 +84,11 @@ new class extends Component
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'phone']);
 
-        // Load available properties
-        $query = Property::with('compound')
-            ->where('status', 'Available');
-
-        if (!$user->hasRole('Admin')) {
-            $query->where('created_by', $user->id);
-        }
-
-        $this->properties = $query->get();
+        // Only properties not currently reserved or occupied can be reserved.
+        $this->properties = Property::with('compound')
+            ->where('status', Property::STATUS_AVAILABLE)
+            ->orderBy('title')
+            ->get();
 
         // Load agents (users with Agent role)
         $this->agents = User::role('Agent')
@@ -91,107 +96,82 @@ new class extends Component
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
 
-        // Set default agent to current user if they're an agent, otherwise null
-        if ($user->hasRole('Agent')) {
-            $this->agent_id = $user->id;
-        } else {
-            $this->agent_id = null; // Ensure it's null for non-agents
+        if ($this->isTenant) {
+            $this->user_id = $user->id;
         }
 
-        // Set default status
-        $this->status = 'Pending';
-        
-        // Always show agent field
+        $preselectedPropertyId = request()->integer('property');
+        if ($preselectedPropertyId && in_array($preselectedPropertyId, $this->properties->modelKeys(), true)) {
+            $this->property_id = $preselectedPropertyId;
+            $this->updatedPropertyId($preselectedPropertyId);
+        }
+
+        $this->agent_id = $user->hasRole('Agent') ? $user->id : null;
+        $this->status = Booking::STATUS_PENDING;
         $this->showAgentField = true;
     }
 
     public function createBooking(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('create-booking'), 403);
+
         $this->isProcessing = true;
 
         try {
             $validated = $this->validate();
 
-            // Verify tenant has the correct role
+            $actingUser = Auth::user();
+            if ($actingUser->hasRole('Tenant') && ! $actingUser->hasRole('Admin')) {
+                $validated['user_id'] = $actingUser->id;
+            }
+
             $tenant = User::find($validated['user_id']);
-            if (!$tenant->hasRole('Tenant')) {
-                session()->flash('error', 'The selected user is not a tenant.');
-                $this->isProcessing = false;
+            if (! $tenant || ! $tenant->hasRole('Tenant')) {
+                $this->addError('user_id', 'The selected user is not a tenant.');
+
                 return;
             }
 
-            // Check if property is still available
             $property = Property::find($validated['property_id']);
-            if (!$property || $property->status !== 'Available') {
-                session()->flash('error', 'This property is no longer available.');
-                $this->isProcessing = false;
+            if (! $property) {
+                $this->addError('property_id', 'The selected property does not exist.');
+
                 return;
             }
 
-            // Check for date conflicts
-            $conflictingBooking = Booking::where('property_id', $validated['property_id'])
-                ->where(function ($query) use ($validated) {
-                    $query->whereBetween('start_date', [$validated['start_date'], $validated['end_date']])
-                        ->orWhereBetween('end_date', [$validated['start_date'], $validated['end_date']])
-                        ->orWhere(function ($q) use ($validated) {
-                            $q->where('start_date', '<=', $validated['start_date'])
-                                ->where('end_date', '>=', $validated['end_date']);
-                        });
-                })
-                ->whereIn('status', ['Pending', 'Confirmed'])
-                ->exists();
-
-            if ($conflictingBooking) {
-                session()->flash('error', 'This property is already booked for the selected dates.');
-                $this->isProcessing = false;
-                return;
-            }
-
-            // Calculate total price
-            $startDate = \Carbon\Carbon::parse($validated['start_date']);
-            $endDate = \Carbon\Carbon::parse($validated['end_date']);
+            $startDate = \Carbon\CarbonImmutable::parse($validated['start_date']);
+            $endDate = \Carbon\CarbonImmutable::parse($validated['end_date']);
             $months = $startDate->diffInMonths($endDate);
             $totalPrice = $property->amount * ($months > 0 ? $months : 1);
 
-            $booking = null; // Initialize variable
-
-            DB::transaction(function () use ($validated, $totalPrice, &$booking) {
-                // Create the booking with auto-generated reference
-                $booking = Booking::create([
-                    'user_id' => $validated['user_id'] ?? Auth::id(),
-                    'property_id' => $validated['property_id'],
-                    'agent_id' => $validated['agent_id'] ?? Auth::id(),
-                    'start_date' => $validated['start_date'],
-                    'end_date' => $validated['end_date'],
-                    'total_price' => $totalPrice,
-                    'status' => 'Pending',
-                    'notes' => $validated['notes'] ?? null,
-                    'created_by' => Auth::id(),
-                ]);
-
-                // Update property status to Reserved
-                // $property = Property::find($validated['property_id']);
-                // $property->update(['status' => 'Reserved']);
-            });
-
-            session()->flash('success', "Booking '{$booking->booking_reference}' created successfully.");
-
-            // Redirect to booking show page
-            $this->redirectRoute('booking.show', ['booking' => $booking->id], navigate: true);
-
-        } catch (\Exception $e) {
-            session()->flash('error', 'An error occurred: ' . $e->getMessage());
-            $this->isProcessing = false;
-            
-            // Log the error for debugging
-            \Log::error('Booking creation failed: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
+            $booking = app(ManageBookingReservation::class)->createReservation([
+                'user_id' => $validated['user_id'],
+                'property_id' => $property->id,
+                'agent_id' => $validated['agent_id'] ?? null,
+                'start_date' => $validated['start_date'],
+                'end_date' => $validated['end_date'],
+                'total_price' => $totalPrice,
+                'notes' => $validated['notes'] ?? null,
             ]);
-            
-            throw $e;
-        }
 
-        $this->isProcessing = false;
+            session()->flash('success', "Booking '{$booking->booking_reference}' created. The property is reserved for ".Booking::RESERVATION_DURATION_MINUTES.' minutes pending payment.');
+
+            if (auth()->user()->can('view-booking')) {
+                $this->redirectRoute('booking.show', ['booking' => $booking->id], navigate: true);
+            } else {
+                $this->redirectRoute('profile.edit', navigate: true);
+            }
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            \Log::error('Booking creation failed: '.$e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            session()->flash('error', 'An error occurred while creating the booking. Please try again.');
+        } finally {
+            $this->isProcessing = false;
+        }
     }
 
     // Calculate total when dates or property changes
@@ -272,15 +252,25 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('booking.index')" variant="ghost" icon="arrow-left">
-                Back to Bookings
-            </flux:button>
-        </div>
+        @can('view-booking')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('booking.index')" variant="ghost" icon="arrow-left">
+                    Back to Bookings
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Flash Messages -->
     <x-flash-message />
+
+    <!-- Reservation policy -->
+    <flux:callout variant="warning" icon="clock" heading="{{ $reservationMinutes }}-minute reservation window">
+        <flux:text>
+            When a booking is created, the property is held as <strong>Reserved</strong> for {{ $reservationMinutes }} minutes.
+            Complete payment within that window to secure the booking; otherwise the reservation expires automatically and the property becomes <strong>Available</strong> again.
+        </flux:text>
+    </flux:callout>
 
     <!-- Form -->
     <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
@@ -289,7 +279,9 @@ new class extends Component
         <form wire:submit.prevent="createBooking" class="flex flex-col gap-4">
             <!-- Select Tenant & Property -->
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
-                @if(!auth()->user()->hasRole('Tenant'))    
+                @if($isTenant)
+                    <flux:input label="Tenant" :value="auth()->user()->name" readonly disabled />
+                @else
                     <flux:select wire:model.live="user_id" label="Select Tenant" required>
                         <option value="">Choose a tenant...</option>
                         @foreach($tenants as $tenant)
@@ -399,26 +391,34 @@ new class extends Component
             <!-- Submit -->
             <div class="flex items-center gap-2">
                 <flux:button type="submit" variant="primary" wire:loading.attr="disabled">
-                    <span wire:loading.remove>Create Booking</span>
+                    <span wire:loading.remove>Reserve Property for {{ $reservationMinutes }} Minutes</span>
                     <span wire:loading>Creating...</span>
                 </flux:button>
                 <flux:button type="button" variant="ghost" wire:click="resetForm">
                     Reset
                 </flux:button>
-                <flux:button :href="route('booking.index')" variant="ghost">Cancel</flux:button>
+                @can('view-booking')
+                    <flux:button :href="route('booking.index')" variant="ghost">Cancel</flux:button>
+                @endcan
             </div>
         </form>
     </div>
 
     <!-- Quick Actions -->
-    <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
-        <div class="flex flex-wrap gap-2">
-            <flux:button variant="ghost" icon="user-plus" size="sm" :href="route('tenant.create')">
-                Create New Tenant
-            </flux:button>
-            <flux:button variant="ghost" icon="home-modern" size="sm" :href="route('property.create')">
-                Create New Property
-            </flux:button>
+    @canany(['create-tenant', 'create-property'])
+        <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="flex flex-wrap gap-2">
+                @can('create-tenant')
+                    <flux:button variant="ghost" icon="user-plus" size="sm" :href="route('tenant.create')">
+                        Create New Tenant
+                    </flux:button>
+                @endcan
+                @can('create-property')
+                    <flux:button variant="ghost" icon="home-modern" size="sm" :href="route('property.create')">
+                        Create New Property
+                    </flux:button>
+                @endcan
+            </div>
         </div>
-    </div>
+    @endcanany
 </div>

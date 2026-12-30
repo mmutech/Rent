@@ -4,14 +4,13 @@ use App\Models\Compound;
 use Flux\Flux;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 new class extends Component
 {
     use WithPagination;
 
     public string $search = '';
-    public ?int $status = null;
+    public string $status = '';
     public string $sortField = 'created_at';
     public string $sortDirection = 'desc';
 
@@ -19,14 +18,19 @@ new class extends Component
 
     protected $queryString = [
         'search' => ['except' => ''],
-        'status' => ['except' => null],
-        'sortField' => ['except' => 'name'],
-        'sortDirection' => ['except' => 'asc'],
+        'status' => ['except' => ''],
+        'sortField' => ['except' => 'created_at'],
+        'sortDirection' => ['except' => 'desc'],
     ];
 
-    public function mount()
+    public function boot(): void
     {
-        if (!auth()->user()->hasPermissionTo('view-compound')) {
+        abort_unless(auth()->user()?->hasPermissionTo('view-compound'), 403);
+    }
+
+    public function mount(): void
+    {
+        if (! auth()->user()->hasPermissionTo('view-compound')) {
             abort(403);
         }
     }
@@ -34,18 +38,15 @@ new class extends Component
     public function getCompoundsProperty()
     {
         return Compound::query()
-            ->when($this->search, function ($query) {
-                $query->where(function ($q) {
+            ->when($this->search, function ($query): void {
+                $query->where(function ($q): void {
                     $q->where('name', 'like', "%{$this->search}%")
                         ->orWhere('address', 'like', "%{$this->search}%")
                         ->orWhere('city', 'like', "%{$this->search}%")
                         ->orWhere('state', 'like', "%{$this->search}%");
                 });
             })
-            ->when(
-                ! is_null($this->status),
-                fn ($query) => $query->where('is_active', $this->status)
-            )
+            ->when($this->status !== '', fn ($query) => $query->where('is_active', (bool) $this->status))
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate(10);
     }
@@ -62,6 +63,10 @@ new class extends Component
 
     public function sortBy(string $field): void
     {
+        if (! in_array($field, ['id', 'name', 'address', 'city', 'total_properties', 'is_active', 'created_at'], true)) {
+            return;
+        }
+
         if ($this->sortField === $field) {
             $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
         } else {
@@ -78,358 +83,114 @@ new class extends Component
 
     public function confirmDelete(int $id): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('delete-compound'), 403);
+
         $this->selectedCompound = Compound::findOrFail($id);
         Flux::modal('delete-compound')->show();
     }
 
     public function delete(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('delete-compound'), 403);
+
         if (! $this->selectedCompound) {
             return;
         }
 
         if ($this->selectedCompound->properties()->exists()) {
-            session()->flash(
-                'error',
-                'This compound contains properties and cannot be deleted.'
-            );
-
+            session()->flash('error', 'This compound contains properties and cannot be deleted.');
             Flux::modal('delete-compound')->close();
+
             return;
         }
 
         $this->selectedCompound->delete();
         Flux::modal('delete-compound')->close();
 
-        session()->flash(
-            'success',
-            'Compound deleted successfully.'
-        );
+        session()->flash('success', 'Compound deleted successfully.');
 
         $this->reset('selectedCompound');
         $this->resetPage();
     }
 };
-
 ?>
 
-<div class="flex h-full w-full flex-1 flex-col gap-4">
-    <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <flux:heading size="xl" class="flex items-center gap-2">
-                Compounds
-                <span class="text-sm font-normal text-neutral-500 dark:text-neutral-400">
-                    ({{ $this->compounds->total() }})
-                </span>
-            </flux:heading>
-            <flux:text class="mt-1">
-                Manage all compounds where properties are located.
-            </flux:text>
-        </div>
+<x-index-table
+    title="Compounds"
+    description="Manage all compounds where properties are located."
+    :count="$this->compounds->total()"
+    :paginator="$this->compounds"
+    create-route="compound.create"
+    create-label="New Compound"
+    search-placeholder="Search by name, address, city, or state..."
+    :status-options="['1' => 'Active', '0' => 'Inactive']"
+    :colspan="7"
+    empty-message="No compounds found matching your filters."
+    :clear-filters="true"
+    delete-modal="delete-compound"
+    delete-title="Delete Compound"
+    :selected-name="$selectedCompound?->name"
+    delete-label="Delete Compound"
+>
+    <x-slot:stats>
+        <x-stat-card label="Total Compounds" :value="Compound::count()" color="blue">
+            <flux:icon.building-office-2 class="size-5" />
+        </x-stat-card>
+        <x-stat-card label="Active" :value="Compound::where('is_active', true)->count()" color="green">
+            <flux:icon.check-circle class="size-5" />
+        </x-stat-card>
+        <x-stat-card label="Inactive" :value="Compound::where('is_active', false)->count()" color="red">
+            <flux:icon.x-circle class="size-5" />
+        </x-stat-card>
+        <x-stat-card label="Total Units" :value="number_format(Compound::sum('total_properties'))" color="purple">
+            <flux:icon.home-modern class="size-5" />
+        </x-stat-card>
+    </x-slot:stats>
 
-        <div class="flex items-center gap-2">
-            <flux:button variant="primary" icon="plus" :href="route('compound.create')" size="sm">
-                New Compound
-            </flux:button>
-        </div>
-    </div>
+    <x-slot:head>
+        <tr>
+            <x-index-sort-header field="id" label="#" :sort-field="$sortField" :sort-direction="$sortDirection" align="center" />
+            <x-index-sort-header field="name" label="Name" :sort-field="$sortField" :sort-direction="$sortDirection" />
+            <x-index-sort-header field="address" label="Address" :sort-field="$sortField" :sort-direction="$sortDirection" />
+            <x-index-sort-header field="city" label="City" :sort-field="$sortField" :sort-direction="$sortDirection" />
+            <x-index-sort-header field="total_properties" label="Property" :sort-field="$sortField" :sort-direction="$sortDirection" align="center" />
+            <x-index-sort-header field="is_active" label="Status" :sort-field="$sortField" :sort-direction="$sortDirection" align="center" />
+            <th scope="col" class="text-center">Actions</th>
+        </tr>
+    </x-slot:head>
 
-    <!-- Flash Messages -->
-    <x-flash-message />
-    
-    <!-- Stats Overview -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
-        <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800/50">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-neutral-600 dark:text-neutral-400">Total Compounds</p>
-                    <p class="mt-1 text-2xl font-semibold text-neutral-900 dark:text-white">
-                        {{ \App\Models\Compound::count() }}
-                    </p>
-                </div>
-                <div class="rounded-full bg-blue-100 p-3 dark:bg-blue-900/30">
-                    <svg class="h-6 w-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-
-        <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800/50">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-neutral-600 dark:text-neutral-400">Active</p>
-                    <p class="mt-1 text-2xl font-semibold text-neutral-900 dark:text-white">
-                        {{ \App\Models\Compound::where('is_active', true)->count() }}
-                    </p>
-                </div>
-                <div class="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-                    <svg class="h-6 w-6 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-
-        <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800/50">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-neutral-600 dark:text-neutral-400">Inactive</p>
-                    <p class="mt-1 text-2xl font-semibold text-neutral-900 dark:text-white">
-                        {{ \App\Models\Compound::where('is_active', false)->count() }}
-                    </p>
-                </div>
-                <div class="rounded-full bg-red-100 p-3 dark:bg-red-900/30">
-                    <svg class="h-6 w-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-
-        <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800/50">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-neutral-600 dark:text-neutral-400">Total Unit</p>
-                    <p class="mt-1 text-2xl font-semibold text-neutral-900 dark:text-white">
-                        {{ number_format(\App\Models\Compound::sum('total_properties')) }}
-                    </p>
-                </div>
-                <div class="rounded-full bg-purple-100 p-3 dark:bg-purple-900/30">
-                    <svg class="h-6 w-6 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-                    </svg>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Table Card -->
-    <div class="rounded-xl border border-neutral-200 dark:border-neutral-700">
-        <!-- Filters -->
-        <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-            <div class="flex-1">
-                <flux:input
-                    wire:model.live.debounce.300ms="search"
-                    icon="magnifying-glass"
-                    placeholder="Search by name, address, city, or state..."
-                    class="w-full"
-                />
-            </div>
-
-            <div class="w-full sm:w-48">
-                <flux:select wire:model.live="status">
-                    <option value="">All Status</option>
-                    <option value="1">Active</option>
-                    <option value="0">Inactive</option>
-                </flux:select>
-            </div>
-
-            <div class="flex gap-2">
-                <flux:button
-                    variant="danger"
-                    icon="x-mark"
-                    wire:click="clearFilters"
-                    size="sm"
-                >
-                    Clear Filters
-                </flux:button>
-            </div>
-        </div>
-
-        <!-- Table -->
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-neutral-200 dark:divide-neutral-700">
-                <thead class="bg-neutral-50 dark:bg-neutral-800/50">
-                    <tr class="text-left text-xs font-medium tracking-wider text-neutral-500 dark:text-neutral-400">
-                        <th class="px-4 py-3">
-                            <button wire:click="sortBy('id')" class="flex items-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300">
-                                #
-                                @if($sortField === 'id')
-                                    <span class="text-xs">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
-                                @endif
-                            </button>
-                        </th>
-                        <th class="px-4 py-3">
-                            <button wire:click="sortBy('name')" class="flex items-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300">
-                                Name
-                                @if($sortField === 'name')
-                                    <span class="text-xs">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
-                                @endif
-                            </button>
-                        </th>
-                        <th class="px-4 py-3">
-                            <button wire:click="sortBy('address')" class="flex items-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300">
-                                Address
-                                @if($sortField === 'address')
-                                    <span class="text-xs">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
-                                @endif
-                            </button>
-                        </th>
-                        <th class="px-4 py-3">
-                            <button wire:click="sortBy('city')" class="flex items-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300">
-                                City
-                                @if($sortField === 'city')
-                                    <span class="text-xs">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
-                                @endif
-                            </button>
-                        </th>
-                        <th class="px-4 py-3 text-center">
-                            <button wire:click="sortBy('total_properties')" class="flex items-center justify-center gap-1 hover:text-neutral-700 dark:hover:text-neutral-300">
-                                Property
-                                @if($sortField === 'total_properties')
-                                    <span class="text-xs">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
-                                @endif
-                            </button>
-                        </th>
-                        <th class="px-4 py-3 text-center">Status</th>
-                        <th class="px-4 py-3 text-center">Actions</th>
-                    </tr>
-                </thead>
-
-                <tbody class="divide-y divide-neutral-200 bg-white dark:divide-neutral-700 dark:bg-neutral-900/50">
-                    @forelse ($this->compounds as $compound)
-                    <tr class="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-                        <td class="whitespace-nowrap px-4 py-3 text-sm text-neutral-500 dark:text-neutral-400">
-                            {{ $loop->iteration }}
-                        </td>
-                        <td class="px-4 py-3">
-                            <div class="flex items-center gap-2">
-                                <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
-                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                                    </svg>
-                                </div>
-                                <div>
-                                    <div class="font-medium text-neutral-900 dark:text-white">
-                                        {{ $compound->name }}
-                                    </div>
-                                    @if($compound->landmark)
-                                        <div class="text-xs text-neutral-500 dark:text-neutral-400">
-                                            {{ $compound->landmark }}
-                                        </div>
-                                    @endif
-                                </div>
+    <x-slot:body>
+        @foreach ($this->compounds as $compound)
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <td class="whitespace-nowrap text-slate-500 dark:text-slate-400">{{ $loop->iteration }}</td>
+                <td>
+                    <div class="flex items-center gap-2">
+                        <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
+                            <flux:icon.building-office-2 class="size-5" />
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-medium text-slate-900 dark:text-white">
+                                <a href="{{ route('compound.show', $compound) }}" class="hover:underline" wire:navigate>{{ $compound->name }}</a>
                             </div>
-                        </td>
-                        <td class="px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
-                            {{ Str::limit($compound->address, 30) }}
-                        </td>
-                        <td class="px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
-                            {{ $compound->city ?? '-' }}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3 text-center">
-                            <span class="inline-flex items-center gap-1 text-sm font-medium text-neutral-700 dark:text-neutral-300">
-                                {{ number_format($compound->total_properties) }}
-                                @if($compound->total_properties > 0)
-                                    <span class="text-xs text-neutral-400">units</span>
-                                @endif
-                            </span>
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3 text-center">
-                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->is_active ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
-                                <span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full {{ $compound->is_active ? 'bg-green-400' : 'bg-red-400' }}"></span>
-                                {{ $compound->is_active ? 'Active' : 'Inactive' }}
-                            </span>
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3 text-center">
-                            <flux:dropdown>
-                                <flux:button size="sm" icon="ellipsis-vertical" variant="ghost" />
-
-                                <flux:menu>
-                                    <flux:menu.item icon="eye" :href="route('compound.show', $compound)">
-                                        View Details
-                                    </flux:menu.item>
-                                    <flux:menu.item icon="pencil-square" :href="route('compound.edit', $compound)">
-                                        Edit Compound
-                                    </flux:menu.item>
-                                    <flux:menu.separator />
-                                    <flux:menu.item 
-                                        variant="danger" 
-                                        icon="trash" 
-                                        wire:click="confirmDelete({{ $compound->id }})"
-                                    >
-                                        Delete Compound
-                                    </flux:menu.item>
-                                </flux:menu>
-                            </flux:dropdown>
-                        </td>
-                    </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="px-4 py-12 text-center">
-                                <div class="flex flex-col items-center gap-2">
-                                    <svg class="h-12 w-12 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                                    </svg>
-                                    <p class="text-sm text-neutral-500 dark:text-neutral-400">
-                                        No compounds found matching your filters.
-                                    </p>
-                                    <flux:button variant="ghost" wire:click="clearFilters" size="sm">
-                                        Clear filters
-                                    </flux:button>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Pagination -->
-        <div class="border-t border-neutral-200 px-4 py-3 dark:border-neutral-700">
-            {{ $this->compounds->links() }}
-        </div>
-    </div>
-
-    <!-- Delete Modal -->
-    <flux:modal name="delete-compound" class="md:w-96">
-        <div class="space-y-6">
-            <div class="flex items-start gap-4">
-                <div class="flex-shrink-0 rounded-full bg-red-100 p-2 dark:bg-red-900/30">
-                    <svg class="h-6 w-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
-                </div>
-                <div>
-                    <flux:heading size="lg">
-                        Delete Compound
-                    </flux:heading>
-                    <flux:text class="mt-2">
-                        Are you sure you want to delete
-                        <strong class="text-neutral-900 dark:text-white">{{ $selectedCompound?->name }}</strong>?
-                    </flux:text>
-                    <div class="mt-2 rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
-                        <flux:text class="text-sm text-red-600 dark:text-red-400">
-                            ⚠️ This action cannot be undone.
-                        </flux:text>
+                            @if ($compound->landmark)
+                                <div class="text-xs text-slate-500 dark:text-slate-400">{{ $compound->landmark }}</div>
+                            @endif
+                        </div>
                     </div>
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-2">
-                <flux:button
-                    variant="ghost"
-                    x-on:click="$flux.modal('delete-compound').close()"
-                >
-                    Cancel
-                </flux:button>
-
-                <flux:button
-                    variant="danger"
-                    icon="trash"
-                    wire:click="delete"
-                    wire:loading.attr="disabled"
-                >
-                    <span wire:loading.remove>
-                        Delete Compound
-                    </span>
-                    <span wire:loading>
-                        Deleting...
-                    </span>
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-</div>
+                </td>
+                <td>{{ Str::limit($compound->address, 30) }}</td>
+                <td>{{ $compound->city ?? '-' }}</td>
+                <td class="whitespace-nowrap text-center">
+                    <span class="font-medium">{{ number_format($compound->total_properties) }}</span>
+                    @if ($compound->total_properties > 0)
+                        <span class="text-xs text-slate-400">units</span>
+                    @endif
+                </td>
+                <td class="whitespace-nowrap text-center">
+                    <x-status-badge :status="$compound->is_active ? 'Active' : 'Inactive'" />
+                </td>
+                <x-index-actions show-route="compound.show" edit-route="compound.edit" :model="$compound" />
+            </tr>
+        @endforeach
+    </x-slot:body>
+</x-index-table>

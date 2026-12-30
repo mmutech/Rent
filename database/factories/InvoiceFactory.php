@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Booking;
 use App\Models\Invoice;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,11 +20,11 @@ class InvoiceFactory extends Factory
     {
         return [
             'invoice_number' => Invoice::generateInvoiceNumber(),
-            'booking_id' => $this->faker->numberBetween(1, 10),
+            'booking_id' => Booking::factory(),
             'amount' => $this->faker->randomFloat(2, 100, 1000),
             'status' => $this->faker->randomElement(['Pending', 'Paid', 'Overdue']),
+            'invoice_date' => $this->faker->dateTimeBetween('now', '+1 week'),
             'due_date' => $this->faker->dateTimeBetween('+1 week', '+1 month'),
-            'invoice_date' => $this->faker->dateTimeBetween('+1 week', '+1 month'),
             'notes' => $this->faker->optional()->paragraph(),
         ];
     }

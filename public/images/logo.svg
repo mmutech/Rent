@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="Rent Manager">
+  <defs>
+    <linearGradient id="rent-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="12" width="72" height="72" rx="20" fill="url(#rent-bg)"/>
+  <path d="M44 29 22 48h5.5v18h11V54h11v12h11V48H66L44 29Z" fill="#ffffff"/>
+  <path d="M36.5 46h5v5h-5v-5Zm10 0h5v5h-5v-5Z" fill="#ccfbf1"/>
+  <path d="M29.5 69h29" stroke="#ccfbf1" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="98" y="46" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" fill="#0f172a">Rent</text>
+  <text x="98" y="72" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="500" fill="#475569">Manager</text>
+</svg>

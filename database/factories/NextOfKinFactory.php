@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\NextOfKin;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,14 +19,14 @@ class NextOfKinFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id' => $this->faker->numberBetween(1, 10),
+            'user_id' => User::factory(),
             'name' => $this->faker->name(),
             'relationship' => $this->faker->randomElement(['Spouse', 'Child', 'Parent', 'Sibling', 'Friend', 'Guardian', 'Other']),
             'phone_number' => $this->faker->phoneNumber(),
             'email' => $this->faker->unique()->safeEmail(),
             'address' => $this->faker->address(),
-            'nin' => $this->faker->unique()->numerify('ID-########'),
-            'is_verified' => $this->faker->boolean(50), // 50% chance of being verified
+            'nin' => $this->faker->unique()->numerify('###########'),
+            'is_verified' => $this->faker->boolean(50),
         ];
     }
 }

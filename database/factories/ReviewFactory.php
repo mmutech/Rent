@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Property;
 use App\Models\Review;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,8 +20,8 @@ class ReviewFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id' => $this->faker->numberBetween(1, 10),
-            'property_id' => $this->faker->numberBetween(1, 10),
+            'user_id' => User::factory(),
+            'property_id' => Property::factory(),
             'rating' => $this->faker->numberBetween(1, 5),
             'comment' => $this->faker->optional()->paragraph(),
         ];

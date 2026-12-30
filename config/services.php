@@ -35,4 +35,29 @@ return [
         ],
     ],
 
+    'topify' => [
+        'base_url' => env('TOPIFY_BASE_URL', 'https://apipay.topify.ng'),
+        'public_key' => env('TOPIFY_PUBLIC_KEY'),
+        'secret_key' => env('TOPIFY_SECRET_KEY'),
+        'webhook_secret' => env('TOPIFY_WEBHOOK_SECRET'),
+        'mode' => env('TOPIFY_MODE', 'sandbox'),
+    ],
+
+    'paystack' => [
+        'base_url' => env('PAYSTACK_BASE_URL', 'https://api.paystack.co'),
+        'public_key' => env('PAYSTACK_PUBLIC_KEY'),
+        'secret_key' => env('PAYSTACK_SECRET_KEY'),
+        'webhook_secret' => env('PAYSTACK_WEBHOOK_SECRET'),
+        'mode' => env('PAYSTACK_MODE', 'sandbox'),
+    ],
+
+    'manual' => [
+        'config' => [
+            'bank_name' => env('MANUAL_BANK_NAME'),
+            'account_number' => env('MANUAL_BANK_ACCOUNT_NUMBER'),
+            'account_name' => env('MANUAL_BANK_ACCOUNT_NAME'),
+            'instructions' => env('MANUAL_BANK_INSTRUCTIONS'),
+        ],
+    ],
+
 ];

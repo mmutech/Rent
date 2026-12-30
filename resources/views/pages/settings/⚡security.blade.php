@@ -306,6 +306,7 @@ new #[Title('Security settings')] class extends Component {
                                     size="sm"
                                     icon="trash"
                                     icon:variant="outline"
+                                    aria-label="{{ __('Delete passkey') }}"
                                     wire:click="confirmDelete({{ $passkey['id'] }})"
                                     class="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50"
                                 />

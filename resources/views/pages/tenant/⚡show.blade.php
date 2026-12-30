@@ -23,8 +23,13 @@ new class extends Component
     // Statistics
     public $totalBookings = 0;
     public $activeBookings = 0;
-    public $completedBookings = 0;
+    public $pendingBookings = 0;
     public $cancelledBookings = 0;
+
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('view-tenant'), 403);
+    }
 
     public function mount($tenant)
     {
@@ -43,9 +48,6 @@ new class extends Component
         $this->tenantId = $this->tenant->id;
 
         // Check authorization
-        if ($user->id !== $this->tenant->created_by && !$user->hasRole('Admin')) {
-            abort(403, 'You are not authorized to view this tenant.');
-        }
 
         // Load next of kin
         $this->nextOfKin = $this->tenant->nextOfKin;
@@ -72,13 +74,13 @@ new class extends Component
     {
         $this->totalBookings = $this->tenant->bookings()->count();
         $this->activeBookings = $this->tenant->bookings()
-            ->where('status', 'active')
+            ->where('status', 'Confirmed')
             ->count();
-        $this->completedBookings = $this->tenant->bookings()
-            ->where('status', 'completed')
+        $this->pendingBookings = $this->tenant->bookings()
+            ->where('status', 'Pending')
             ->count();
         $this->cancelledBookings = $this->tenant->bookings()
-            ->where('status', 'cancelled')
+            ->where('status', 'Cancelled')
             ->count();
     }
 
@@ -93,6 +95,7 @@ new class extends Component
             'Confirmed' => 'bg-blue-500',
             'Completed' => 'bg-gray-500',
             'Cancelled' => 'bg-red-500',
+            'Expired' => 'bg-zinc-500',
             'Overdue' => 'bg-orange-500',
             default => 'bg-gray-500',
         };
@@ -109,6 +112,7 @@ new class extends Component
             'Confirmed' => 'Confirmed',
             'Completed' => 'Completed',
             'Cancelled' => 'Cancelled',
+            'Expired' => 'Expired',
             'Overdue' => 'Overdue',
             default => ucfirst(str_replace('_', ' ', $status)),
         };
@@ -234,14 +238,6 @@ new class extends Component
         return $days . ' day' . ($days > 1 ? 's' : '');
     }
 
-    /**
-     * Confirm delete action
-     */
-    public function confirmDelete(): void
-    {
-        // This will be handled by the parent component or modal
-        $this->dispatch('confirm-delete', tenantId: $this->tenant->id);
-    }
 };
 ?>
 
@@ -274,9 +270,11 @@ new class extends Component
             <flux:button :href="route('tenant.index')" variant="ghost" icon="arrow-left" size="sm">
                 Back to Tenants
             </flux:button>
-            <flux:button :href="route('tenant.edit', $tenant->id)" variant="primary" icon="pencil-square" size="sm">
-                Edit
-            </flux:button>
+            @can('update-tenant')
+                <flux:button :href="route('tenant.edit', $tenant->id)" variant="primary" icon="pencil-square" size="sm">
+                    Edit
+                </flux:button>
+            @endcan
         </div>
     </div>
 
@@ -313,9 +311,9 @@ new class extends Component
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800/50">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-neutral-600 dark:text-neutral-400">Completed</p>
+                    <p class="text-sm font-medium text-neutral-600 dark:text-neutral-400">Pending</p>
                     <p class="mt-1 text-2xl font-semibold text-gray-600 dark:text-gray-400">
-                        {{ $completedBookings }}
+                        {{ $pendingBookings }}
                     </p>
                 </div>
                 <div class="rounded-full bg-gray-100 p-3 dark:bg-gray-900/30">
@@ -539,9 +537,11 @@ new class extends Component
                         <flux:text class="mt-2 text-neutral-500">
                             No bookings found for this tenant.
                         </flux:text>
-                        <flux:button variant="primary" :href="route('booking.create')" size="sm" class="mt-2">
-                            Create Booking
-                        </flux:button>
+                        @can('create-booking')
+                            <flux:button variant="primary" :href="route('booking.create')" size="sm" class="mt-2">
+                                Create Booking
+                            </flux:button>
+                        @endcan
                     </div>
                 </div>
             @endif
@@ -590,7 +590,9 @@ new class extends Component
                                     </span>
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3 text-center">
-                                    <flux:button size="xs" variant="ghost" icon="eye" />
+                                    @can('view-booking')
+                                        <flux:button size="xs" variant="ghost" icon="eye" :href="route('booking.show', $booking)" aria-label="View booking" wire:navigate />
+                                    @endcan
                                 </td>
                             </tr>
                         @endforeach
@@ -600,9 +602,11 @@ new class extends Component
             
             @if($totalBookings > 10)
                 <div class="mt-4 text-center">
-                    <flux:button variant="ghost" size="sm">
-                        View All Bookings ({{ $totalBookings }})
-                    </flux:button>
+                    @can('view-booking')
+                        <flux:button variant="ghost" size="sm" :href="route('booking.index')" wire:navigate>
+                            View All Bookings ({{ $totalBookings }})
+                        </flux:button>
+                    @endcan
                 </div>
             @endif
         </div>

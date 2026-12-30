@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Database\Factories\MaintenanceRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class MaintenanceRequest extends Model
 {
+    /** @use HasFactory<MaintenanceRequestFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -22,23 +25,46 @@ class MaintenanceRequest extends Model
         'completion_date',
     ];
 
-    public function unit()
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
     {
-        return $this->belongsTo(Unit::class);
+        return [
+            'request_date' => 'date:Y-m-d',
+            'completion_date' => 'date:Y-m-d',
+        ];
     }
 
-    public function user()
+    protected static function boot(): void
+    {
+        parent::boot();
+
+        static::creating(function (self $request): void {
+            if (empty($request->request_number)) {
+                $request->request_number = self::generateRequestNumber();
+            }
+
+            if (empty($request->status)) {
+                $request->status = 'Pending';
+            }
+        });
+    }
+
+    /** @return BelongsTo<Property, $this> */
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class, 'unit_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // Generate a unique maintenance request number
     public static function generateRequestNumber(): string
     {
-        do {
-            $requestNumber = 'MR-' . strtoupper(uniqid());
-        } while (self::where('request_number', $requestNumber)->exists());
-
-        return $requestNumber;
+        return 'MR-'.Str::upper(Str::ulid());
     }
 }

@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
@@ -19,12 +19,20 @@ class UserFactory extends Factory
     protected static ?string $password = null;
 
     /**
+     * Factories may set account status flags that are guarded against mass assignment.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function newModel(array $attributes = []): User
+    {
+        return (new User)->forceFill($attributes);
+    }
+
+    /**
      * Define the model's default state.
      */
     public function definition(): array
     {
-        $isVerified = fake()->boolean(70);
-
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
@@ -37,10 +45,10 @@ class UserFactory extends Factory
             // Nigerian National Identification Number (11 digits)
             'nin' => fake()->unique()->numerify('###########'),
 
-            'is_verified' => $isVerified,
+            'is_verified' => true,
             'is_active' => true,
 
-            'email_verified_at' => $isVerified ? now() : null,
+            'email_verified_at' => now(),
 
             'password' => static::$password ??= Hash::make('password'),
 
@@ -112,28 +120,28 @@ class UserFactory extends Factory
     public function admin(): static
     {
         return $this->afterCreating(function (User $user) {
-            $user->assignRole('Admin');
+            $user->assignRole(Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']));
         });
     }
 
     public function landlord(): static
     {
         return $this->afterCreating(function (User $user) {
-            $user->assignRole('Landlord');
+            $user->assignRole(Role::firstOrCreate(['name' => 'Landlord', 'guard_name' => 'web']));
         });
     }
 
     public function tenant(): static
     {
         return $this->afterCreating(function (User $user) {
-            $user->assignRole('Tenant');
+            $user->assignRole(Role::firstOrCreate(['name' => 'Tenant', 'guard_name' => 'web']));
         });
     }
 
     public function agent(): static
     {
         return $this->afterCreating(function (User $user) {
-            $user->assignRole('Agent');
+            $user->assignRole(Role::firstOrCreate(['name' => 'Agent', 'guard_name' => 'web']));
         });
     }
 }

@@ -3,6 +3,8 @@
 namespace Database\Factories;
 
 use App\Models\MaintenanceRequest;
+use App\Models\Property;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,8 +21,8 @@ class MaintenanceRequestFactory extends Factory
     {
         return [
             'request_number' => MaintenanceRequest::generateRequestNumber(),
-            'unit_id' => $this->faker->numberBetween(1, 10),
-            'user_id' => $this->faker->numberBetween(1, 10),
+            'unit_id' => Property::factory(),
+            'user_id' => User::factory(),
             'request_type' => $this->faker->randomElement(['Plumbing', 'Electrical', 'Other']),
             'description' => $this->faker->paragraph(),
             'status' => $this->faker->randomElement(['Pending', 'In Progress', 'Completed']),

@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Database\Factories\NextOfKinFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class NextOfKin extends Model
 {
+    /** @use HasFactory<NextOfKinFactory> */
     use HasFactory;
+
+    protected $table = 'next_of_kin';
 
     protected $fillable = [
         'user_id',
@@ -21,17 +25,26 @@ class NextOfKin extends Model
         'is_verified',
     ];
 
-    public function user()
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_verified' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // Verify the next of kin's identification
-    public function verifyIdentification()
+    public function verifyIdentification(): self
     {
-        $this->is_verified = true;
-        $this->save();
-        
+        $this->forceFill(['is_verified' => true])->save();
+
         return $this;
     }
 }

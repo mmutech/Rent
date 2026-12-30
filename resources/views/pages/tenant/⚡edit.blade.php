@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Bookings\ManageBookingReservation;
 use App\Models\User;
 use App\Models\NextOfKin;
 use App\Models\Property;
@@ -19,9 +20,9 @@ new class extends Component
     public $tenantId;
     public string $name = '';
     public string $email = '';
-    public string $phone = '';
-    public string $address = '';
-    public string $nin = '';
+    public ?string $phone = null;
+    public ?string $address = null;
+    public ?string $nin = null;
 
     // Next of Kin fields
     public string $nok_name = '';
@@ -55,9 +56,9 @@ new class extends Component
             // Tenant fields
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', "unique:users,email,{$tenantId}"],
-            'phone' => ['required', 'string', 'max:20', "unique:users,phone,{$tenantId}"],
-            'address' => ['required', 'string', 'max:255'],
-            'nin' => ['required', 'string', 'size:11', "unique:users,nin,{$tenantId}"],
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-()]+$/', "unique:users,phone,{$tenantId}"],
+            'address' => ['nullable', 'string', 'max:255'],
+            'nin' => ['nullable', 'string', 'digits:11', "unique:users,nin,{$tenantId}"],
             
             // Next of Kin fields
             'nok_name' => ['required', 'string', 'max:255'],
@@ -109,6 +110,11 @@ new class extends Component
         ];
     }
 
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('update-tenant'), 403);
+    }
+
     public function mount($tenant)
     {
         $user = Auth::user();
@@ -123,19 +129,19 @@ new class extends Component
         $this->tenantId = $this->tenant->id; // Set tenant ID
         
         // Check authorization
-        if ($user->id !== $this->tenant->created_by && !$user->hasRole('Admin')) {
-            abort(403, 'You are not authorized to edit this tenant.');
-        }
 
-        // Load properties for dropdown
-        $query = Property::with('compound')
-            ->where('status', 'Available');
+        // Load the most recent booking before building the property dropdown
+        $this->booking = Booking::with(['agent', 'property'])->where('user_id', $tenant)
+            ->latest()
+            ->first();
 
-        if (!$user->hasRole('Admin')) {
-            $query->where('created_by', $user->id);
-        }
-
-        $this->properties = $query->get();
+        // Load available properties plus the property currently on the booking
+        $this->properties = Property::with('compound')
+            ->where(fn ($query) => $query
+                ->where('status', Property::STATUS_AVAILABLE)
+                ->when($this->booking, fn ($q) => $q->orWhere('id', $this->booking->property_id)))
+            ->orderBy('title')
+            ->get();
 
         // Load agents for dropdown
         $this->agents = User::role('Agent')
@@ -162,23 +168,20 @@ new class extends Component
             $this->phone_number = $this->nextOfKin->phone_number;
         }
 
-        // Load the most recent booking
-        $this->booking = Booking::with(['agent'])->where('user_id', $tenant)
-            ->orderBy('created_at', 'desc')
-            ->first();
-
         if ($this->booking) {
             $this->bookingId = $this->booking->id;
-            $this->property_id = $this->booking->property->title;
-            $this->agent_id = $this->booking->agent->name ?? 'N/A';
-            $this->start_date = $this->booking->start_date;
-            $this->end_date = $this->booking->end_date;
+            $this->property_id = $this->booking->property_id;
+            $this->agent_id = $this->booking->agent_id;
+            $this->start_date = \Carbon\CarbonImmutable::parse($this->booking->start_date)->toDateString();
+            $this->end_date = \Carbon\CarbonImmutable::parse($this->booking->end_date)->toDateString();
         }
 
     }
 
     public function updateTenant(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-tenant'), 403);
+
         $this->isProcessing = true;
 
         try {
@@ -189,9 +192,9 @@ new class extends Component
                 $this->tenant->update([
                     'name' => $validated['name'],
                     'email' => $validated['email'],
-                    'nin' => $validated['nin'],
-                    'address' => $validated['address'],
-                    'phone' => $validated['phone'],
+                    'nin' => $validated['nin'] ?? null,
+                    'address' => $validated['address'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
                     'updated_by' => Auth::id(),
                 ]);
 
@@ -227,44 +230,76 @@ new class extends Component
                 $totalPrice = $property->amount * ($months > 0 ? $months : 1);
 
                 // Update or create Booking
-                if ($this->bookingId) {
-                    $this->booking->update([
+                $reservations = app(ManageBookingReservation::class);
+
+                if ($this->bookingId && in_array($this->booking->status, [Booking::STATUS_PENDING, Booking::STATUS_CONFIRMED], true)) {
+                    $reservations->assertNoActiveConflict(
+                        (int) $validated['property_id'],
+                        $validated['start_date'],
+                        $validated['end_date'],
+                        (int) $this->booking->id,
+                    );
+
+                    $propertyChanged = (int) $validated['property_id'] !== (int) $this->booking->property_id;
+
+                    if ($propertyChanged) {
+                        $targetProperty = Property::find($validated['property_id']);
+                        if (! $targetProperty || $targetProperty->status !== Property::STATUS_AVAILABLE) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([
+                                'property_id' => 'This property is no longer available for reservation.',
+                            ]);
+                        }
+                    }
+
+                    $bookingAttributes = [
                         'property_id' => $validated['property_id'],
-                        'agent_id' => $validated['agent_id'] ?? Auth::id(),
+                        'agent_id' => $validated['agent_id'] ?? $this->booking->agent_id,
                         'start_date' => $validated['start_date'],
                         'end_date' => $validated['end_date'],
                         'total_price' => $totalPrice,
-                    ]);
+                        'updated_by' => Auth::id(),
+                    ];
+
+                    if ($propertyChanged && $this->booking->status === Booking::STATUS_PENDING) {
+                        $bookingAttributes['reservation_expires_at'] = now()->addMinutes(Booking::RESERVATION_DURATION_MINUTES);
+                    }
+
+                    $this->booking->forceFill($bookingAttributes)->save();
                 } else {
-                    Booking::create([
+                    $reservations->createReservation([
                         'user_id' => $this->tenant->id,
                         'property_id' => $validated['property_id'],
-                        'agent_id' => $validated['agent_id'] ?? '',
+                        'agent_id' => $validated['agent_id'] ?? null,
                         'start_date' => $validated['start_date'],
                         'end_date' => $validated['end_date'],
                         'total_price' => $totalPrice,
-                        'status' => 'Pending',
+                        'updated_by' => Auth::id(),
                     ]);
                 }
             });
 
             session()->flash('success', 'Tenant updated successfully.');
-            
-            // Fixed: Pass tenant ID as named parameter
-            $this->redirectRoute('tenant.show', $this->tenant->id, navigate: true);
 
+            if (auth()->user()->can('view-tenant')) {
+                $this->redirectRoute('tenant.show', $this->tenant->id, navigate: true);
+            } else {
+                $this->redirectRoute('profile.edit', navigate: true);
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             session()->flash('error', 'An error occurred: ' . $e->getMessage());
-            $this->isProcessing = false;
             throw $e;
+        } finally {
+            $this->isProcessing = false;
         }
-
-        $this->isProcessing = false;
     }
 
     // Helper method to clear form
     public function resetForm(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-tenant'), 403);
+
         $this->reset([
             'name', 'email', 'phone', 'address', 'nin',
             'nok_name', 'nok_email', 'relationship', 
@@ -295,11 +330,13 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('tenant.index')" variant="ghost" icon="arrow-left">
-                Back to Tenant
-            </flux:button>
-        </div>
+        @can('view-tenant')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('tenant.index')" variant="ghost" icon="arrow-left">
+                    Back to Tenant
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Form -->
@@ -311,12 +348,12 @@ new class extends Component
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
                 <flux:input wire:model.live="name" label="Full Name" placeholder="Enter Full Name" required />
                 <flux:input wire:model.live="email" label="Email" placeholder="Enter valid email" required />
-                <flux:input wire:model.live="phone" label="Phone Number" placeholder="Enter valid Phone Number" required />
-                <flux:input wire:model.live="nin" label="NIN" placeholder="Enter valid NIN" type="number" required />
+                <flux:input wire:model.live="phone" label="Phone Number" placeholder="Enter valid Phone Number" />
+                <flux:input wire:model.live="nin" label="NIN" placeholder="Enter valid NIN" type="number" />
             </div>
 
             <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
-                <flux:textarea wire:model.live="address" label="Address" placeholder="Enter address" required />
+                <flux:textarea wire:model.live="address" label="Address" placeholder="Enter address" />
             </div>
 
             <!-- Next of Kin Details -->
@@ -375,7 +412,9 @@ new class extends Component
                     <span wire:loading.remove>Update Tenant</span>
                     <span wire:loading>Updating...</span>
                 </flux:button>
-                <flux:button :href="route('tenant.index')" variant="ghost">Cancel</flux:button>
+                @can('view-tenant')
+                    <flux:button :href="route('tenant.index')" variant="ghost">Cancel</flux:button>
+                @endcan
             </div>
         </form>
     </div>

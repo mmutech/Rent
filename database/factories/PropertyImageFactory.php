@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Property;
 use App\Models\PropertyImage;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,7 +19,7 @@ class PropertyImageFactory extends Factory
     public function definition(): array
     {
         return [
-            'property_id' => $this->faker->numberBetween(1, 10),
+            'property_id' => Property::factory(),
             'image_path' => $this->faker->imageUrl(640, 480, 'real-estate'),
             'is_primary' => $this->faker->boolean(20),
         ];

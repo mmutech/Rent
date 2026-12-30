@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Compound;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -33,10 +34,10 @@ class CompoundFactory extends Factory
             'google_map_url' => $this->faker->url(),
             'landmark' => $this->faker->word(),
             'city' => $this->faker->city(),
-            'state' => $this->faker->state(),
+            'state' => $this->faker->randomElement(['Lagos', 'Abuja', 'Oyo', 'Rivers', 'Kano', 'Enugu']),
             'zip_code' => $this->faker->postcode(),
-            'created_by' => $this->faker->numberBetween(1, 10),
-            'updated_by' => $this->faker->numberBetween(1, 10),
+            'created_by' => User::factory(),
+            'updated_by' => null,
         ];
     }
 }

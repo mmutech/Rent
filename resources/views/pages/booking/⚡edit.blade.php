@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\Bookings\ManageBookingReservation;
 use App\Models\User;
 use App\Models\Property;
 use App\Models\Booking;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
@@ -65,6 +67,11 @@ new class extends Component
         ];
     }
 
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('update-booking'), 403);
+    }
+
     public function mount(Booking $booking)
     {
         // Check permission
@@ -81,10 +88,6 @@ new class extends Component
         $this->bookingId = $this->booking->id;
         $this->originalPropertyId = $this->booking->property_id;
 
-        // Check authorization
-        if ($user->id !== $this->booking->created_by && !$user->hasRole('Admin')) {
-            abort(403, 'You are not authorized to edit this booking.');
-        }
 
         // Load tenants (users with Tenant role)
         $this->tenants = User::role('Tenant')
@@ -92,15 +95,11 @@ new class extends Component
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'phone']);
 
-        // Load properties
-        $query = Property::with('compound')
-            ->whereIn('status', ['Available', 'Reserved']); // Include both
-
-        if (!$user->hasRole('Admin')) {
-            $query->where('created_by', $user->id);
-        }
-
-        $this->properties = $query->get();
+        // Load available properties plus the property currently on this booking
+        $this->properties = Property::with('compound')
+            ->where(fn ($query) => $query->where('status', Property::STATUS_AVAILABLE)->orWhere('id', $booking->property_id))
+            ->orderBy('title')
+            ->get();
 
         // Load agents
         $this->agents = User::role('Agent')
@@ -136,6 +135,8 @@ new class extends Component
 
     public function updateBooking(): void
     {
+        abort_unless(auth()->user()->hasPermissionTo('update-booking'), 403);
+
         $this->isProcessing = true;
 
         try {
@@ -157,54 +158,68 @@ new class extends Component
                 return;
             }
 
-            // Check for date conflicts (excluding current booking)
-            $conflictingBooking = Booking::where('property_id', $validated['property_id'])
-                ->where('id', '!=', $this->bookingId)
-                ->where(function ($query) use ($validated) {
-                    $query->whereBetween('start_date', [$validated['start_date'], $validated['end_date']])
-                        ->orWhereBetween('end_date', [$validated['start_date'], $validated['end_date']])
-                        ->orWhere(function ($q) use ($validated) {
-                            $q->where('start_date', '<=', $validated['start_date'])
-                                ->where('end_date', '>=', $validated['end_date']);
-                        });
-                })
-                ->whereIn('status', ['Pending', 'Confirmed'])
-                ->exists();
+            $reservationService = app(ManageBookingReservation::class);
+            $propertyChanged = (int) $validated['property_id'] !== (int) $this->originalPropertyId;
 
-                // dd($conflictingBooking);
+            if ($propertyChanged && $property->status !== Property::STATUS_AVAILABLE) {
+                $this->addError('property_id', 'This property is no longer available for reservation.');
 
-            if ($conflictingBooking) {
-                session()->flash('error', 'This property is already booked for the selected dates.');
-                $this->isProcessing = false;
-                // return;
+                return;
             }
-            
+
+            try {
+                $reservationService->assertNoActiveConflict(
+                    (int) $validated['property_id'],
+                    $validated['start_date'],
+                    $validated['end_date'],
+                    (int) $this->bookingId,
+                );
+            } catch (ValidationException $e) {
+                $this->isProcessing = false;
+                throw $e;
+            }
+
             // Calculate total price
-            $startDate = \Carbon\Carbon::parse($validated['start_date']);
-            $endDate = \Carbon\Carbon::parse($validated['end_date']);
+            $startDate = \Carbon\CarbonImmutable::parse($validated['start_date']);
+            $endDate = \Carbon\CarbonImmutable::parse($validated['end_date']);
             $months = $startDate->diffInMonths($endDate);
             $totalPrice = $property->amount * ($months > 0 ? $months : 1);
 
-            DB::transaction(function () use ($validated, $totalPrice) {
-                // Update the booking
-                $this->booking->update([
+            DB::transaction(function () use ($validated, $totalPrice, $propertyChanged, $property, $reservationService) {
+                $bookingAttributes = [
                     'user_id' => $validated['user_id'],
-                    'property_id' => $validated['property_id'],
+                    'property_id' => $property->id,
                     'agent_id' => $validated['agent_id'] ?? $this->booking->agent_id,
                     'start_date' => $validated['start_date'],
                     'end_date' => $validated['end_date'],
                     'total_price' => $totalPrice,
                     'notes' => $validated['notes'] ?? null,
                     'updated_by' => Auth::id(),
-                ]);
+                ];
 
+                if ($propertyChanged && $this->booking->status === Booking::STATUS_PENDING) {
+                    $bookingAttributes['reservation_expires_at'] = now()->addMinutes(Booking::RESERVATION_DURATION_MINUTES);
+                }
+
+                $this->booking->forceFill($bookingAttributes)->save();
+
+                if ($propertyChanged) {
+                    $reservationService->syncPropertyStatus((int) $this->originalPropertyId);
+                }
             });
 
             session()->flash('success', "Booking '{$this->booking->booking_reference}' updated successfully.");
 
             // Redirect to booking show page
-            $this->redirectRoute('booking.show', ['booking' => $this->bookingId], navigate: true);
+            if (auth()->user()->can('view-booking')) {
+                $this->redirectRoute('booking.show', ['booking' => $this->bookingId], navigate: true);
+            } else {
+                $this->redirectRoute('profile.edit', navigate: true);
+            }
 
+        } catch (ValidationException $e) {
+            $this->isProcessing = false;
+            throw $e;
         } catch (\Exception $e) {
             session()->flash('error', 'An error occurred: ' . $e->getMessage());
             $this->isProcessing = false;
@@ -303,11 +318,13 @@ new class extends Component
             </flux:text>
         </div>
 
-        <div class="flex items-center gap-2">
-            <flux:button :href="route('booking.show', ['booking' => $bookingId])" variant="ghost" icon="arrow-left">
-                Back to Booking
-            </flux:button>
-        </div>
+        @can('view-booking')
+            <div class="flex items-center gap-2">
+                <flux:button :href="route('booking.show', ['booking' => $bookingId])" variant="ghost" icon="arrow-left">
+                    Back to Booking
+                </flux:button>
+            </div>
+        @endcan
     </div>
 
     <!-- Flash Messages -->
@@ -337,8 +354,8 @@ new class extends Component
                         <option value="{{ $property->id }}">
                             {{ $property->compound->name ?? 'Unknown' }} - {{ $property->title }}
                             (₦{{ number_format($property->amount) }}/month)
-                            @if($property->status === 'Reserved' && $property->id !== $booking->property_id)
-                                - <span class="text-yellow-600">(Reserved)</span>
+                            @if($property->status !== 'Available' && $property->id === $booking->property_id)
+                                ({{ $property->status }})
                             @endif
                         </option>
                     @endforeach
@@ -438,9 +455,11 @@ new class extends Component
                 <flux:button type="button" variant="ghost" wire:click="resetForm">
                     Reset
                 </flux:button>
-                <flux:button :href="route('booking.show', ['booking' => $bookingId])" variant="ghost">
-                    Cancel
-                </flux:button>
+                @can('view-booking')
+                    <flux:button :href="route('booking.show', ['booking' => $bookingId])" variant="ghost">
+                        Cancel
+                    </flux:button>
+                @endcan
             </div>
         </form>
     </div>

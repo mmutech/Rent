@@ -2,13 +2,25 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Database\Factories\PropertyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Property extends Model
 {
+    /** @use HasFactory<PropertyFactory> */
     use HasFactory;
+
+    public const STATUS_AVAILABLE = 'Available';
+
+    public const STATUS_RESERVED = 'Reserved';
+
+    public const STATUS_OCCUPIED = 'Occupied';
+
+    public const STATUS_UNDER_MAINTENANCE = 'Under_Maintenance';
 
     protected $fillable = [
         'compound_id',
@@ -23,36 +35,81 @@ class Property extends Model
         'parking_spaces',
         'status',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
-    public function category()
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'amount' => 'decimal:2',
+            'bedrooms' => 'integer',
+            'bathrooms' => 'integer',
+            'kitchens' => 'integer',
+            'living_rooms' => 'integer',
+            'parking_spaces' => 'integer',
+        ];
+    }
+
+    /** @return BelongsTo<PropertyCategory, $this> */
+    public function category(): BelongsTo
     {
         return $this->belongsTo(PropertyCategory::class, 'category_id');
     }
 
-    public function compound()
+    /** @return BelongsTo<Compound, $this> */
+    public function compound(): BelongsTo
     {
         return $this->belongsTo(Compound::class, 'compound_id');
     }
 
-    public function booking()
+    /** @return HasMany<Booking, $this> */
+    public function bookings(): HasMany
     {
-        return $this->hasOne(Booking::class, 'property_id');
+        return $this->hasMany(Booking::class, 'property_id');
     }
 
-    public function images()
+    /** @return HasOne<Booking, $this> */
+    public function booking(): HasOne
+    {
+        return $this->hasOne(Booking::class, 'property_id')->latestOfMany();
+    }
+
+    /** @return HasMany<MaintenanceRequest, $this> */
+    public function maintenanceRequests(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequest::class, 'unit_id');
+    }
+
+    /** @return HasMany<Review, $this> */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /** @return HasMany<PropertyImage, $this> */
+    public function images(): HasMany
     {
         return $this->hasMany(PropertyImage::class, 'property_id');
     }
 
-    public function primaryImage()
+    /** @return HasOne<PropertyImage, $this> */
+    public function primaryImage(): HasOne
     {
         return $this->hasOne(PropertyImage::class, 'property_id')->where('is_primary', true);
     }
 
-    public function createdBy()
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }

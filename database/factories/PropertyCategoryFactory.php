@@ -2,11 +2,12 @@
 
 namespace Database\Factories;
 
-use App\Models\Property;
+use App\Models\PropertyCategory;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<Property>
+ * @extends Factory<PropertyCategory>
  */
 class PropertyCategoryFactory extends Factory
 {
@@ -44,7 +45,8 @@ class PropertyCategoryFactory extends Factory
                 'Mixed-Use Building',
             ]),
             'description' => $this->faker->sentence(),
-            'created_by' => 1, // Assuming the admin user has ID 1
+            'created_by' => User::factory(),
+            'updated_by' => null,
         ];
     }
 }

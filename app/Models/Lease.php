@@ -2,31 +2,28 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Database\Factories\LeaseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class Lease extends Model
 {
+    /** @use HasFactory<LeaseFactory> */
     use HasFactory;
 
-     /**
-     * Boot the model.
-     */
     protected static function boot(): void
     {
         parent::boot();
 
-        // Make sure this is correctly set up
-        static::creating(function ($booking) {
-            // Generate reference if not already set
-            if (empty($booking->booking_reference)) {
-                $booking->booking_reference = self::generateBookingReference();
+        static::creating(function (self $lease): void {
+            if (empty($lease->reference_number)) {
+                $lease->reference_number = self::generateLeaseReference();
             }
-            
-            // Set default status if not provided
-            if (empty($booking->status)) {
-                $booking->status = 'Pending';
+
+            if (empty($lease->status)) {
+                $lease->status = 'Draft';
             }
         });
     }
@@ -43,31 +40,41 @@ class Lease extends Model
         'status',
         'payment_frequency',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
-    public function booking()
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'signed_by_tenant' => 'boolean',
+            'signed_by_agent' => 'boolean',
+            'signed_by_landlord' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<Booking, $this> */
+    public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
     }
 
-    public function createdBy()
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function updatedBy()
+    /** @return BelongsTo<User, $this> */
+    public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
     }
 
-    // Generate a unique lease reference 4 characters long
-    public static function generateLeaseReference()
+    public static function generateLeaseReference(): string
     {
-        do {
-            $reference = 'LR-' . strtoupper(uniqid());
-        } while (self::where('reference_number', $reference)->exists());
-
-        return $reference;
+        return 'LR-'.Str::upper(Str::ulid());
     }
 }

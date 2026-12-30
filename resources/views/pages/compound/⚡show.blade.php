@@ -8,6 +8,11 @@ new class extends Component
 {
     public Compound $compound;
 
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('view-compound'), 403);
+    }
+
     public function mount(Compound $compound): void
     {
         if (!auth()->user()->hasPermissionTo('view-compound')) {
@@ -65,9 +70,11 @@ new class extends Component
             <flux:button :href="route('compound.index')" variant="ghost" icon="arrow-left" size="sm">
                 Back to Compounds
             </flux:button>
-            <flux:button :href="route('compound.edit', $compound)" variant="primary" icon="pencil-square" size="sm">
-                Edit
-            </flux:button>
+            @can('update-compound')
+                <flux:button :href="route('compound.edit', $compound)" variant="primary" icon="pencil-square" size="sm">
+                    Edit
+                </flux:button>
+            @endcan
         </div>
     </div>
 

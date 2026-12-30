@@ -2,13 +2,31 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Database\Factories\RenewalFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class Renewal extends Model
 {
+    /** @use HasFactory<RenewalFactory> */
     use HasFactory;
+
+    protected static function boot(): void
+    {
+        parent::boot();
+
+        static::creating(function (self $renewal): void {
+            if (empty($renewal->renewal_number)) {
+                $renewal->renewal_number = self::generateRenewalNumber();
+            }
+
+            if (empty($renewal->status)) {
+                $renewal->status = 'Pending';
+            }
+        });
+    }
 
     protected $fillable = [
         'renewal_number',
@@ -21,23 +39,32 @@ class Renewal extends Model
         'notes',
     ];
 
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'old_end_date' => 'date:Y-m-d',
+            'new_end_date' => 'date:Y-m-d',
+            'new_rent_amount' => 'decimal:2',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Booking, $this> */
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
     }
 
-    // Generate a unique renewal number
     public static function generateRenewalNumber(): string
     {
-        do {
-            $renewalNumber = 'RN' . strtoupper(uniqid());
-        } while (self::where('renewal_number', $renewalNumber)->exists());
-
-        return $renewalNumber;
+        return 'RN-'.Str::upper(Str::ulid());
     }
 }
