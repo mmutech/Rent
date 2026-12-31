@@ -21,7 +21,7 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div><flux:heading size="xl">{{ $maintenance->request_number }}</flux:heading><flux:text class="mt-1">Maintenance request details.</flux:text></div>
         <div class="flex gap-2">
             <flux:button variant="ghost" icon="arrow-left" :href="route('maintenance.index')">Back</flux:button>
@@ -31,7 +31,7 @@ new class extends Component
         </div>
     </div>
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700 space-y-4">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-5 dark:border-neutral-700 space-y-4">
             <flux:heading size="lg">Request Info</flux:heading>
             <div class="grid grid-cols-2 gap-4 text-sm">
                 <div><p class="text-neutral-500">Property</p><p class="font-medium">{{ $maintenance->property?->title ?? 'N/A' }}</p></div>
@@ -43,6 +43,6 @@ new class extends Component
                 <div><p class="text-neutral-500">Completion Date</p><p class="font-medium">{{ $maintenance->completion_date?->format('M d, Y') ?? 'N/A' }}</p></div>
             </div>
         </div>
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700"><flux:heading size="lg">Description</flux:heading><p class="mt-3 text-sm whitespace-pre-line">{{ $maintenance->description }}</p></div>
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-5 dark:border-neutral-700"><flux:heading size="lg">Description</flux:heading><p class="mt-3 text-sm whitespace-pre-line">{{ $maintenance->description }}</p></div>
     </div>
 </div>

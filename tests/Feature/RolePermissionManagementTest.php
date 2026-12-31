@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Concerns\GroupsPermissions;
 use App\Models\Booking;
-use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\Payment;
 use App\Models\Property;
@@ -312,15 +311,15 @@ class RolePermissionManagementTest extends TestCase
 
         Livewire::actingAs($admin)->test('pages::settings.permissions')
             ->call('createPermission')
-            ->set('name', '  Export  Invoice  ')
+            ->set('name', '  Export  Ledger  ')
             ->set('selectedRoles', [(string) $landlord->id])
             ->call('save')
             ->assertHasNoErrors()
             ->assertSet('name', '');
 
-        $permission = Permission::where('name', 'export-invoice')->where('guard_name', 'web')->firstOrFail();
-        $this->assertTrue($landlord->fresh()->hasPermissionTo('export-invoice'));
-        $this->assertFalse($agent->fresh()->hasPermissionTo('export-invoice'));
+        $permission = Permission::where('name', 'export-ledger')->where('guard_name', 'web')->firstOrFail();
+        $this->assertTrue($landlord->fresh()->hasPermissionTo('export-ledger'));
+        $this->assertFalse($agent->fresh()->hasPermissionTo('export-ledger'));
 
         // Names that normalize to nothing or duplicates are rejected.
         Livewire::actingAs($admin)->test('pages::settings.permissions')
@@ -656,7 +655,7 @@ class RolePermissionManagementTest extends TestCase
             ->assertSee(route('booking.create'), false);
     }
 
-    public function test_cross_page_links_on_property_agent_invoice_lease_and_payment_show(): void
+    public function test_cross_page_links_on_property_agent_lease_and_payment_show(): void
     {
         $property = Property::factory()->create();
         $propertyViewer = $this->makeUser(['view-property']);
@@ -680,20 +679,6 @@ class RolePermissionManagementTest extends TestCase
             ->assertOk()
             ->assertSee(route('agent.edit', $agent), false);
 
-        $invoice = Invoice::factory()->create();
-        $invoiceViewer = $this->makeUser(['view-invoice']);
-        $this->actingAs($invoiceViewer)->get(route('invoice.show', $invoice))
-            ->assertOk()
-            ->assertDontSee(route('invoice.edit', $invoice), false)
-            ->assertDontSee(route('booking.show', $invoice->booking_id), false)
-            ->assertDontSee(route('booking.index'), false);
-
-        $invoiceFull = $this->makeUser(['view-invoice', 'update-invoice', 'view-booking']);
-        $this->actingAs($invoiceFull)->get(route('invoice.show', $invoice))
-            ->assertOk()
-            ->assertSee(route('invoice.edit', $invoice), false)
-            ->assertSee(route('booking.show', $invoice->booking_id), false);
-
         $lease = Lease::factory()->create();
         $leaseViewer = $this->makeUser(['view-lease']);
         $this->actingAs($leaseViewer)->get(route('lease.show', $lease))
@@ -708,7 +693,7 @@ class RolePermissionManagementTest extends TestCase
             ->assertSee(route('lease.edit', $lease), false)
             ->assertSee(route('booking.show', $lease->booking_id), false);
 
-        $payment = Payment::factory()->create(['booking_id' => $invoice->booking_id]);
+        $payment = Payment::factory()->create(['booking_id' => $lease->booking_id]);
         $paymentViewer = $this->makeUser(['view-payment']);
         $this->actingAs($paymentViewer)->get(route('payment.show', $payment))
             ->assertOk()
@@ -768,44 +753,9 @@ class RolePermissionManagementTest extends TestCase
         $paymentTest->call('save')->assertForbidden();
     }
 
-    public function test_invoice_and_lease_crud_pages_enforce_permissions_and_redirect_safely(): void
+    public function test_lease_crud_pages_enforce_permissions_and_redirect_safely(): void
     {
         $booking = Booking::factory()->create();
-
-        // Create invoice: without permission 403; with create-invoice only redirects to profile.edit.
-        Livewire::actingAs($this->makeUser())->test('pages::invoice.create')->assertForbidden();
-        Livewire::actingAs($this->makeUser(['create-invoice']))->test('pages::invoice.create')
-            ->set('booking_id', $booking->id)
-            ->set('amount', 1500.50)
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('profile.edit'));
-
-        Livewire::actingAs($this->makeUser(['create-invoice', 'view-invoice']))->test('pages::invoice.create')
-            ->set('booking_id', $booking->id)
-            ->set('amount', 2000)
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('invoice.index'));
-
-        $invoice = Invoice::where('booking_id', $booking->id)->latest('id')->firstOrFail();
-
-        // Edit invoice: update-invoice without view-invoice falls back to profile.edit; with view-invoice goes to invoice.show.
-        Livewire::actingAs($this->makeUser(['view-invoice']))->test('pages::invoice.edit', ['invoice' => $invoice])
-            ->assertForbidden();
-        Livewire::actingAs($this->makeUser(['update-invoice']))->test('pages::invoice.edit', ['invoice' => $invoice])
-            ->set('amount', 1750)
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('profile.edit'));
-
-        Livewire::actingAs($this->makeUser(['update-invoice', 'view-invoice']))->test('pages::invoice.edit', ['invoice' => $invoice])
-            ->set('amount', 1800)
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('invoice.show', $invoice));
-
-        $this->assertSame('1800.00', $invoice->fresh()->amount);
 
         // Create lease.
         Livewire::actingAs($this->makeUser(['view-lease']))->test('pages::lease.create')->assertForbidden();
@@ -815,13 +765,21 @@ class RolePermissionManagementTest extends TestCase
             ->assertHasNoErrors()
             ->assertRedirect(route('profile.edit'));
 
-        Livewire::actingAs($this->makeUser(['create-lease', 'view-lease']))->test('pages::lease.create')
+        Livewire::actingAs($this->makeUser(['create-lease']))->test('pages::lease.create')
             ->set('booking_id', $booking->id)
+            ->call('save')
+            ->assertHasErrors(['booking_id'])
+            ->assertNoRedirect();
+
+        $secondLeaseBooking = Booking::factory()->create();
+
+        Livewire::actingAs($this->makeUser(['create-lease', 'view-lease']))->test('pages::lease.create')
+            ->set('booking_id', $secondLeaseBooking->id)
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('lease.index'));
 
-        $lease = Lease::where('booking_id', $booking->id)->latest('id')->firstOrFail();
+        $lease = Lease::where('booking_id', $secondLeaseBooking->id)->firstOrFail();
 
         Livewire::actingAs($this->makeUser(['view-lease']))->test('pages::lease.edit', ['lease' => $lease])
             ->assertForbidden();

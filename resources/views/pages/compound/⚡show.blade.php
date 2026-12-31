@@ -26,7 +26,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div class="space-y-1">
             <flux:heading size="xl" class="flex items-center gap-2">
                 {{ $compound->name }}
@@ -133,7 +133,7 @@ new class extends Component
     </div>
 
     <!-- Details Section -->
-    <div class="rounded-xl border border-neutral-200 dark:border-neutral-700">
+    <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent dark:border-neutral-700">
         <div class="border-b border-neutral-200 px-6 py-4 dark:border-neutral-700">
             <flux:heading size="lg">Details</flux:heading>
         </div>
@@ -197,7 +197,7 @@ new class extends Component
     </div>
 
     <!-- Security & Amenities Section -->
-    <div class="rounded-xl border border-neutral-200 dark:border-neutral-700">
+    <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent dark:border-neutral-700">
         <div class="border-b border-neutral-200 px-6 py-4 dark:border-neutral-700">
             <flux:heading size="lg">Security & Amenities</flux:heading>
         </div>
@@ -207,21 +207,21 @@ new class extends Component
             <div>
                 <h4 class="mb-3 text-sm font-medium text-neutral-500 dark:text-neutral-400">Security Features</h4>
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700">
+                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 bg-white dark:bg-transparent px-4 py-2 dark:border-neutral-700">
                         <span class="text-sm text-neutral-700 dark:text-neutral-300">Gated Community</span>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->gated ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
                             {{ $compound->gated ? 'Yes' : 'No' }}
                         </span>
                     </div>
                     
-                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700">
+                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 bg-white dark:bg-transparent px-4 py-2 dark:border-neutral-700">
                         <span class="text-sm text-neutral-700 dark:text-neutral-300">Security Guard</span>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->security_guard ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
                             {{ $compound->security_guard ? 'Yes' : 'No' }}
                         </span>
                     </div>
                     
-                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700">
+                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 bg-white dark:bg-transparent px-4 py-2 dark:border-neutral-700">
                         <span class="text-sm text-neutral-700 dark:text-neutral-300">CCTV</span>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->cctv ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
                             {{ $compound->cctv ? 'Yes' : 'No' }}
@@ -234,21 +234,21 @@ new class extends Component
             <div>
                 <h4 class="mb-3 text-sm font-medium text-neutral-500 dark:text-neutral-400">Amenities</h4>
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700">
+                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 bg-white dark:bg-transparent px-4 py-2 dark:border-neutral-700">
                         <span class="text-sm text-neutral-700 dark:text-neutral-300">Fence/Walled</span>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->fence_walled ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
                             {{ $compound->fence_walled ? 'Yes' : 'No' }}
                         </span>
                     </div>
                     
-                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700">
+                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 bg-white dark:bg-transparent px-4 py-2 dark:border-neutral-700">
                         <span class="text-sm text-neutral-700 dark:text-neutral-300">Street Lights</span>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->street_lights ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
                             {{ $compound->street_lights ? 'Yes' : 'No' }}
                         </span>
                     </div>
                     
-                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-700">
+                    <div class="flex items-center justify-between rounded-lg border border-neutral-200 bg-white dark:bg-transparent px-4 py-2 dark:border-neutral-700">
                         <span class="text-sm text-neutral-700 dark:text-neutral-300">Playground</span>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ $compound->playground ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' }}">
                             {{ $compound->playground ? 'Yes' : 'No' }}

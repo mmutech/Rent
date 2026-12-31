@@ -24,7 +24,7 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Payment {{ $payment->reference_number }}</flux:heading>
             <flux:text class="mt-1">Payment details and related booking.</flux:text>
@@ -51,7 +51,7 @@ new class extends Component
     @endif
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700 space-y-4">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-5 dark:border-neutral-700 space-y-4">
             <flux:heading size="lg">Payment Info</flux:heading>
             <div class="grid grid-cols-2 gap-4 text-sm">
                 <div><p class="text-neutral-500">Reference</p><p class="font-medium font-mono">{{ $payment->reference_number }}</p></div>
@@ -71,7 +71,7 @@ new class extends Component
             <div><p class="text-sm text-neutral-500">Notes</p><p class="mt-1">{{ $payment->notes ?: 'No notes.' }}</p></div>
         </div>
 
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700 space-y-4">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-5 dark:border-neutral-700 space-y-4">
             <flux:heading size="lg">Booking</flux:heading>
             <div class="grid grid-cols-2 gap-4 text-sm">
                 <div><p class="text-neutral-500">Reference</p><p class="font-medium">{{ $payment->booking?->booking_reference ?? 'N/A' }}</p></div>

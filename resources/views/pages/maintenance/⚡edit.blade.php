@@ -72,13 +72,13 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex items-center justify-between rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex items-center justify-between rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <div><flux:heading size="xl">Edit Maintenance Request</flux:heading><flux:text class="mt-1">{{ $maintenance->request_number }}</flux:text></div>
         @can('view-maintenance-request')
             <flux:button variant="ghost" icon="arrow-left" :href="route('maintenance.show', $maintenance)">Back</flux:button>
         @endcan
     </div>
-    <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <form wire:submit.prevent="save" class="space-y-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <flux:select wire:model.live="unit_id" label="Property" required>@foreach($properties as $property)<flux:select.option value="{{ $property->id }}">{{ $property->title }}</flux:select.option>@endforeach</flux:select>

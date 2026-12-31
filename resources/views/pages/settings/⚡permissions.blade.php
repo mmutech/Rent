@@ -235,7 +235,7 @@ new #[Title('Permissions')] class extends Component
         <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <flux:heading size="xl">Permissions</flux:heading>
-                <flux:text class="mt-1">Define granular permissions and assign them to roles. Permission names use lowercase hyphenated format (e.g. export-invoice).</flux:text>
+                <flux:text class="mt-1">Define granular permissions and assign them to roles. Permission names use lowercase hyphenated format (e.g. export-ledger).</flux:text>
             </div>
             <div class="flex flex-wrap gap-2">
                 @can('view-role')
@@ -350,7 +350,7 @@ new #[Title('Permissions')] class extends Component
             <form wire:submit.prevent="save" class="space-y-5">
                 <div>
                     <flux:heading size="lg">{{ $editingId ? 'Edit Permission' : 'Create Permission' }}</flux:heading>
-                    <flux:text class="mt-1">Choose a descriptive name (e.g. approve-refund or export-invoice) and optionally assign it to roles right away.</flux:text>
+                    <flux:text class="mt-1">Choose a descriptive name (e.g. approve-refund or export-ledger) and optionally assign it to roles right away.</flux:text>
                 </div>
 
                 <flux:input
@@ -363,7 +363,7 @@ new #[Title('Permissions')] class extends Component
 
                 <div class="space-y-2">
                     <flux:label>Assign to Roles (optional)</flux:label>
-                    <div class="max-h-60 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                    <div class="max-h-60 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white dark:bg-transparent p-3 dark:border-slate-700">
                         @forelse($this->rolesList as $role)
                             <label class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50" wire:key="role-check-{{ $role->id }}">
                                 <input

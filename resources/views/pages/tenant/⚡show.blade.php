@@ -243,7 +243,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-4">
             <!-- Profile Image -->
             <div class="h-16 w-16 flex-shrink-0 overflow-hidden rounded-full">
@@ -342,7 +342,7 @@ new class extends Component
         <!-- Left Column - Tenant Info -->
         <div class="lg:col-span-2">
             <!-- Personal Information -->
-            <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:heading size="lg" class="mb-4">Personal Information</flux:heading>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -390,7 +390,7 @@ new class extends Component
 
             <!-- Next of Kin Information -->
             @if($nextOfKin)
-                <div class="mt-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+                <div class="mt-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                     <flux:heading size="lg" class="mb-4">Next of Kin</flux:heading>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -430,7 +430,7 @@ new class extends Component
         <!-- Right Column - Booking Information -->
         <div class="lg:col-span-1">
             @if($booking)
-                <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+                <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                     <div class="flex items-center justify-between mb-4">
                         <flux:heading size="lg">Current Booking</flux:heading>
                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-white {{ $this->getStatusColor($booking->status) }}">
@@ -527,7 +527,7 @@ new class extends Component
                     </div>
                 </div>
             @else
-                <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+                <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                     <flux:heading size="lg" class="mb-4">Booking</flux:heading>
                     
                     <div class="flex flex-col items-center justify-center py-8 text-center">
@@ -550,7 +550,7 @@ new class extends Component
 
     <!-- Booking History -->
     @if($totalBookings > 1)
-        <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
             <flux:heading size="lg" class="mb-4">Booking History</flux:heading>
             
             <div class="overflow-x-auto">

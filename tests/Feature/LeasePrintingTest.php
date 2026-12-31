@@ -105,7 +105,7 @@ class LeasePrintingTest extends TestCase
 
         $this->assertContains('print-lease', $defaults);
         $this->assertCount(count(array_unique($defaults)), $defaults);
-        $this->assertSame(65, Permission::query()->where('guard_name', 'web')->count());
+        $this->assertSame(61, Permission::query()->where('guard_name', 'web')->count());
 
         $this->assertTrue(Role::findByName('Admin')->hasPermissionTo('print-lease'));
         $this->assertTrue(Role::findByName('Landlord')->hasPermissionTo('print-lease'));
@@ -204,12 +204,12 @@ class LeasePrintingTest extends TestCase
         $response->assertSee($lease->reference_number, false);
         $response->assertSee('Residential', false);
         $response->assertSee('Completed', false);
-        $response->assertSee($landlord->name, false);
+        $response->assertSee($landlord->name);
         $response->assertSee('+2348001112222', false);
         $response->assertSee('5 Bourdillon Road, Ikoyi', false);
-        $response->assertSee($tenant->name, false);
+        $response->assertSee($tenant->name);
         $response->assertSee('+2348003334444', false);
-        $response->assertSee($agent->name, false);
+        $response->assertSee($agent->name);
         $response->assertSee('Sunrise Court Flat 4B', false);
         $response->assertSee('Apartment', false);
         $response->assertSee('12 Admiralty Way, Lekki, Lagos, 105102', false);
@@ -294,7 +294,7 @@ class LeasePrintingTest extends TestCase
         $this->actingAs($printer)->get(route('lease.print', $compoundFallbackLease))
             ->assertOk()
             ->assertSee('Landlord / Lessor', false)
-            ->assertSee($compoundOwner->name, false);
+            ->assertSee($compoundOwner->name);
 
         $leaseCreatorLandlord = $this->makeUser([], 'Landlord');
         $creatorFallbackLease = $this->makeLease(
@@ -306,7 +306,7 @@ class LeasePrintingTest extends TestCase
 
         $this->get(route('lease.print', $creatorFallbackLease))
             ->assertOk()
-            ->assertSee($leaseCreatorLandlord->name, false)
+            ->assertSee($leaseCreatorLandlord->name)
             ->assertSee('Not specified', false);
     }
 
@@ -346,5 +346,36 @@ class LeasePrintingTest extends TestCase
         $this->get(route('lease.index'))
             ->assertOk()
             ->assertSee($printUrl, false);
+    }
+
+    public function test_print_template_is_responsive_on_small_screens_and_keeps_print_layout_rules(): void
+    {
+        $lease = $this->makeLease();
+        $printer = $this->makeUser(['view-lease', 'update-lease', 'print-lease']);
+
+        $response = $this->actingAs($printer)->get(route('lease.print', $lease));
+        $response->assertOk();
+
+        // Fluid document width and progressively roomier padding on larger screens.
+        $response->assertSee('lease-document mx-auto w-full max-w-4xl', false);
+        $response->assertSee('p-4 text-neutral-900 shadow-sm sm:p-6 md:p-8 lg:p-10', false);
+        $response->assertSee('overflow-wrap: anywhere;', false);
+
+        // Stacked detail rows on phones, restored table rows from sm upwards and in print.
+        $response->assertSee('@media screen and (max-width: 639px)', false);
+        $response->assertSee('lease-detail-table', false);
+        $response->assertSee('block border-b border-neutral-200 sm:table-row', false);
+        $response->assertSee('.lease-detail-table tr {', false);
+        $response->assertSee('display: table !important;', false);
+        $response->assertSee('table-layout: fixed;', false);
+
+        // Two-column grids in print even when printing from a narrow viewport.
+        $response->assertSee('grid-template-columns: repeat(2, minmax(0, 1fr)) !important;', false);
+        $response->assertSee('lease-grid-2', false);
+        $response->assertSee('lease-section-title', false);
+
+        // Wrapping toolbar and stacked footer/header on narrow screens.
+        $response->assertSee('w-full justify-center sm:w-auto', false);
+        $response->assertSee('flex flex-col gap-1 border-t border-neutral-200', false);
     }
 }

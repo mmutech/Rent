@@ -35,7 +35,7 @@ new class extends Component
         }
         
         // Load the unit with its images and relationships
-        $this->property = Property::with(['images', 'compound', 'category', 'primaryImage', 'createdBy'])
+        $this->property = Property::with(['images', 'compound', 'category', 'primaryImage', 'createdBy', 'agents' => fn ($query) => $query->orderBy('name')])
             ->findOrFail($property->id);
         
 
@@ -129,7 +129,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">{{ $property->title }}</flux:heading>
             <flux:text class="mt-1 flex items-center gap-2">
@@ -156,7 +156,7 @@ new class extends Component
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <!-- Images Section -->
         <div class="lg:col-span-2">
-            <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:heading size="lg" class="mb-4">Images</flux:heading>
                 
                 @if($primaryImage)
@@ -196,7 +196,7 @@ new class extends Component
 
         <!-- Details Section -->
         <div class="lg:col-span-1">
-            <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:heading size="lg" class="mb-4">Property Details</flux:heading>
 
                 <div class="space-y-4">
@@ -257,6 +257,35 @@ new class extends Component
                                 </flux:text>
                             @endif
                         </div>
+                    </div>
+
+                    <hr class="border-neutral-200 dark:border-neutral-700" />
+
+                    <!-- Managing Agents -->
+                    <div data-test="property-assigned-agents">
+                        <div class="flex items-center justify-between">
+                            <flux:text class="text-sm font-medium text-neutral-500">Managing Agents</flux:text>
+                            @can('update-property')
+                                <flux:button variant="ghost" size="xs" :href="route('property.edit', $property)" wire:navigate>Edit</flux:button>
+                            @endcan
+                        </div>
+                        @if($property->agents->isEmpty())
+                            <flux:text class="mt-1 text-sm">No agents assigned to this property.</flux:text>
+                        @else
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                @foreach($property->agents as $agent)
+                                    @can('view-agent')
+                                        <a href="{{ route('agent.show', $agent) }}" class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300" wire:navigate>
+                                            {{ $agent->name }}
+                                        </a>
+                                    @else
+                                        <span class="inline-flex items-center rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                                            {{ $agent->name }}
+                                        </span>
+                                    @endcan
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
 
                     <hr class="border-neutral-200 dark:border-neutral-700" />

@@ -29,7 +29,7 @@ new class extends Component
     {
         return User::query()
             ->role('Agent')
-            ->withCount('agentBookings')
+            ->withCount(['agentBookings', 'managedProperties'])
             ->when($this->search, function ($q): void {
                 $q->where(fn ($qq) => $qq->where('name', 'like', "%{$this->search}%")
                     ->orWhere('email', 'like', "%{$this->search}%")
@@ -95,7 +95,7 @@ new class extends Component
     create-label="New Agent"
     search-placeholder="Search name, email, phone..."
     :status-options="['1' => 'Active', '0' => 'Inactive']"
-    :colspan="6"
+    :colspan="7"
     empty-message="No agents found matching your filters."
     :clear-filters="true"
     delete-modal="delete-agent"
@@ -123,6 +123,7 @@ new class extends Component
             <th scope="col">Name</th>
             <th scope="col">Email</th>
             <th scope="col">Phone</th>
+            <th scope="col" class="text-center">Properties</th>
             <th scope="col" class="text-center">Bookings</th>
             <th scope="col" class="text-center">Status</th>
             <th scope="col" class="text-center">Actions</th>
@@ -144,6 +145,7 @@ new class extends Component
                 </td>
                 <td>{{ $agent->email }}</td>
                 <td class="whitespace-nowrap">{{ $agent->phone ?? '-' }}</td>
+                <td class="whitespace-nowrap text-center font-medium">{{ number_format($agent->managed_properties_count) }}</td>
                 <td class="whitespace-nowrap text-center font-medium">{{ number_format($agent->agent_bookings_count) }}</td>
                 <td class="whitespace-nowrap text-center">
                     <x-status-badge :status="$agent->is_active ? 'Active' : 'Inactive'" />

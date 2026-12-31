@@ -322,7 +322,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Edit Tenant</flux:heading>
             <flux:text class="mt-1">
@@ -340,25 +340,25 @@ new class extends Component
     </div>
 
     <!-- Form -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <flux:heading size="lg">Tenant Details</flux:heading>
 
         <form wire:submit.prevent="updateTenant" class="flex flex-col gap-4">
             <!-- Tenant Details -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model.live="name" label="Full Name" placeholder="Enter Full Name" required />
                 <flux:input wire:model.live="email" label="Email" placeholder="Enter valid email" required />
                 <flux:input wire:model.live="phone" label="Phone Number" placeholder="Enter valid Phone Number" />
                 <flux:input wire:model.live="nin" label="NIN" placeholder="Enter valid NIN" type="number" />
             </div>
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:textarea wire:model.live="address" label="Address" placeholder="Enter address" />
             </div>
 
             <!-- Next of Kin Details -->
             <flux:heading size="lg">Next of Kin</flux:heading>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model.live="nok_name" label="NOK Full Name" placeholder="Enter NOK Full Name" required />
                 <flux:input wire:model.live="nok_email" label="NOK Email" placeholder="Enter valid NOK email" required />
                 <flux:input wire:model.live="phone_number" label="NOK Phone Number" placeholder="Enter valid NOK Phone Number" required />
@@ -375,13 +375,13 @@ new class extends Component
                 </flux:select>
             </div>
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:textarea wire:model.live="nok_address" label="NOK Address" placeholder="Enter NOK address" required />
             </div>
 
             <!-- Booking Details -->
             <flux:heading size="lg">Booking</flux:heading>
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:select wire:model.live="property_id" label="Property" required>
                     <option value="">Choose a property...</option>
                     @foreach($properties as $property)
@@ -393,12 +393,12 @@ new class extends Component
                 </flux:select>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model.live="start_date" label="Start Date" type="date" required />
                 <flux:input wire:model.live="end_date" label="End Date" type="date" required />
             </div>
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:select wire:model.live="agent_id" label="Assigned Agent">
                     <option value="">Select agent...</option>
                     @foreach($agents as $agent)

@@ -24,7 +24,6 @@ class DatabaseSeeder extends Seeder
             PropertyImageSeeder::class,
             NextOfKinSeeder::class,
             BookingSeeder::class,
-            InvoiceSeeder::class,
             PaymentSeeder::class,
             MaintenanceSeeder::class,
             RenewalSeeder::class,

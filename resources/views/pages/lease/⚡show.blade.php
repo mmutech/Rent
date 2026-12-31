@@ -22,7 +22,7 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Lease {{ $lease->reference_number }}</flux:heading>
             <flux:text class="mt-1">Lease agreement details.</flux:text>
@@ -39,7 +39,7 @@ new class extends Component
     </div>
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700 space-y-4">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-5 dark:border-neutral-700 space-y-4">
             <flux:heading size="lg">Lease Info</flux:heading>
             <div class="grid grid-cols-2 gap-4 text-sm">
                 <div>
@@ -69,7 +69,7 @@ new class extends Component
             </div>
         </div>
 
-        <div class="rounded-xl border border-neutral-200 p-5 dark:border-neutral-700 space-y-4">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-5 dark:border-neutral-700 space-y-4">
             <flux:heading size="lg">Booking</flux:heading>
             <div class="grid grid-cols-2 gap-4 text-sm">
                 <div>

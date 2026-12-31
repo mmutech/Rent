@@ -25,7 +25,6 @@ class GroupsPermissions
         'renewal' => 'Renewals',
         'payment' => 'Payments',
         'lease' => 'Leases',
-        'invoice' => 'Invoices',
         'next-of-kin' => 'Next of Kin',
         'user' => 'Users',
         'role' => 'Roles',

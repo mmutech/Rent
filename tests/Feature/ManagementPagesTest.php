@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Compound;
-use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\MaintenanceRequest;
 use App\Models\Payment;
@@ -13,6 +12,9 @@ use App\Models\PropertyCategory;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class ManagementPagesTest extends TestCase
@@ -43,15 +45,6 @@ class ManagementPagesTest extends TestCase
         $user = $this->makeUserWithPermission('view-payment');
 
         $response = $this->actingAs($user)->get(route('payment.index'));
-
-        $response->assertOk();
-    }
-
-    public function test_invoice_index_page_can_be_rendered(): void
-    {
-        $user = $this->makeUserWithPermission('view-invoice');
-
-        $response = $this->actingAs($user)->get(route('invoice.index'));
 
         $response->assertOk();
     }
@@ -102,7 +95,6 @@ class ManagementPagesTest extends TestCase
             'payment.index',
             'maintenance.index',
             'agent.index',
-            'invoice.index',
             'lease.index',
         ];
 
@@ -117,7 +109,7 @@ class ManagementPagesTest extends TestCase
         }
     }
 
-    public function test_app_shell_uses_a_static_sidebar_and_working_popup_markup(): void
+    public function test_app_shell_uses_default_collapsible_sidebar_and_drawer_markup(): void
     {
         $this->seedPermissions();
 
@@ -131,11 +123,12 @@ class ManagementPagesTest extends TestCase
         $response = $this->actingAs($admin)->get(route('booking.index'));
 
         $response->assertOk();
+        $response->assertSee('data-flux-sidebar', false);
+        $response->assertSee('collapsible="mobile"', false);
+        $response->assertSee('data-flux-sidebar-toggle', false);
         $response->assertSee('data-test="mobile-menu-button"', false);
-        $response->assertSee('<aside class="hidden h-dvh w-64 shrink-0 flex-col overflow-hidden', false);
-        $response->assertSee('<main class="min-h-0 min-w-0 flex-1 overflow-y-auto', false);
-        $response->assertDontSee('data-flux-sidebar', false);
-        $response->assertDontSee('Toggle sidebar', false);
+        $response->assertSee('data-flux-header', false);
+        $response->assertSee('data-flux-main', false);
         $response->assertSee('data-flux-dropdown', false);
         $response->assertSee('data-flux-menu', false);
         $response->assertSee('data-modal="delete-booking"', false);
@@ -210,29 +203,30 @@ class ManagementPagesTest extends TestCase
         ]);
     }
 
-    public function test_invoice_can_be_created(): void
+    public function test_invoice_feature_is_removed(): void
     {
+        $this->assertFalse(Schema::hasTable('invoices'));
+        $this->assertFalse(Route::has('invoice.index'));
+        $this->assertFalse(Route::has('invoice.create'));
+        $this->assertFalse(Route::has('invoice.show'));
+        $this->assertFalse(Route::has('invoice.edit'));
+
         $this->seedPermissions();
-        $admin = User::factory()->create(['email_verified_at' => now()]);
-        $tenant = User::factory()->create(['email_verified_at' => now()]);
-        $tenant->assignRole('Tenant');
 
-        $compound = Compound::create(['name' => 'C', 'address' => 'A', 'description' => 'D', 'landmark' => 'L', 'total_properties' => 1, 'created_by' => $admin->id]);
-        $category = PropertyCategory::create(['name' => 'Cat', 'description' => 'D', 'created_by' => $admin->id]);
-        $property = Property::create(['compound_id' => $compound->id, 'category_id' => $category->id, 'title' => 'U', 'description' => 'D', 'amount' => 1000, 'bedrooms' => 1, 'bathrooms' => 1, 'kitchens' => 1, 'living_rooms' => 1, 'parking_spaces' => 1, 'status' => 'Available', 'created_by' => $admin->id]);
-        $booking = Booking::create(['booking_reference' => Booking::generateBookingReference(), 'user_id' => $tenant->id, 'property_id' => $property->id, 'start_date' => now()->toDateString(), 'end_date' => now()->addMonth()->toDateString(), 'total_price' => 1000, 'status' => 'Pending']);
+        $admin = User::factory()->create(['email_verified_at' => now(), 'is_active' => true, 'is_verified' => true]);
+        $admin->assignRole('Admin');
 
-        $invoice = Invoice::create([
-            'invoice_number' => Invoice::generateInvoiceNumber(),
-            'booking_id' => $booking->id,
-            'amount' => 1000,
-            'invoice_date' => now()->toDateString(),
-            'due_date' => now()->addDays(7)->toDateString(),
-            'notes' => 'Test',
-            'status' => 'Pending',
-        ]);
+        $this->actingAs($admin)->get('/invoice/index')->assertNotFound();
 
-        $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'booking_id' => $booking->id]);
+        $this->actingAs($admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Invoices')
+            ->assertDontSee('Pending invoices')
+            ->assertDontSee('/invoice/', false);
+
+        $invoiceDefaults = array_filter(RolePermissionSeeder::defaultPermissions(), fn (string $name): bool => str_contains($name, 'invoice'));
+        $this->assertSame([], $invoiceDefaults);
+        $this->assertFalse(Permission::query()->where('name', 'like', '%invoice%')->exists());
     }
 
     public function test_maintenance_request_can_be_created(): void
@@ -261,6 +255,95 @@ class ManagementPagesTest extends TestCase
             'request_type' => 'Plumbing',
         ]);
         $this->assertNotNull($request->fresh()->request_number);
+    }
+
+    public function test_sidebar_excludes_leases_and_pay_online_links(): void
+    {
+        $this->seedPermissions();
+
+        $admin = User::factory()->create([
+            'email_verified_at' => now(),
+            'is_active' => true,
+            'is_verified' => true,
+        ]);
+        $admin->assignRole('Admin');
+
+        $response = $this->actingAs($admin)->get(route('booking.index'));
+
+        $response->assertOk();
+        $response->assertSee(route('booking.index'), false);
+        $response->assertSee(route('payment.index'), false);
+        $response->assertDontSee(route('lease.index'), false);
+        $response->assertDontSee(route('payment.checkout'), false);
+        $response->assertDontSee('Pay Online', false);
+
+        $this->actingAs($admin)->get(route('lease.index'))->assertOk();
+    }
+
+    public function test_booking_show_displays_lease_details_and_respects_permissions(): void
+    {
+        $this->seedPermissions();
+
+        $booking = Booking::factory()->create([
+            'start_date' => '2026-03-01',
+            'end_date' => '2027-03-01',
+            'total_price' => 3000000,
+            'status' => 'Confirmed',
+        ]);
+
+        $lease = Lease::factory()->create([
+            'booking_id' => $booking->id,
+            'lease_type' => 'Commercial',
+            'payment_frequency' => 'Quarterly',
+            'terms_and_conditions' => '1. No subletting allowed.',
+            'notes' => 'Pay before the 5th of each quarter.',
+            'status' => 'Completed',
+            'signed_by_tenant' => true,
+            'signed_by_landlord' => false,
+        ]);
+
+        $viewer = User::factory()->create(['email_verified_at' => now()]);
+        $viewer->givePermissionTo(['view-booking', 'view-lease']);
+
+        $this->actingAs($viewer)->get(route('booking.show', $booking))
+            ->assertOk()
+            ->assertSee('data-test="booking-lease-details"', false)
+            ->assertSee('Lease Details', false)
+            ->assertSee($lease->reference_number, false)
+            ->assertSee('Commercial', false)
+            ->assertSee('Quarterly', false)
+            ->assertSee('1. No subletting allowed.', false)
+            ->assertSee('Pay before the 5th of each quarter.', false)
+            ->assertSee(route('lease.show', $lease), false)
+            ->assertDontSee('data-test="print-lease"', false)
+            ->assertDontSee('data-test="booking-lease-empty"', false);
+
+        $editor = User::factory()->create(['email_verified_at' => now()]);
+        $editor->givePermissionTo(['view-booking', 'view-lease', 'update-lease']);
+
+        $this->actingAs($editor)->get(route('booking.show', $booking))
+            ->assertOk()
+            ->assertSee(route('lease.edit', $lease), false)
+            ->assertSee('Edit Lease', false);
+
+        $unpermitted = User::factory()->create(['email_verified_at' => now()]);
+        $unpermitted->givePermissionTo(['view-booking']);
+
+        $this->actingAs($unpermitted)->get(route('booking.show', $booking))
+            ->assertOk()
+            ->assertDontSee('data-test="booking-lease-details"', false)
+            ->assertDontSee($lease->reference_number, false)
+            ->assertDontSee('1. No subletting allowed.', false);
+
+        $unleasedBooking = Booking::factory()->create();
+        $creator = User::factory()->create(['email_verified_at' => now()]);
+        $creator->givePermissionTo(['view-booking', 'view-lease', 'create-lease']);
+
+        $this->actingAs($creator)->get(route('booking.show', $unleasedBooking))
+            ->assertOk()
+            ->assertSee('data-test="booking-lease-empty"', false)
+            ->assertSee(route('lease.create'), false)
+            ->assertDontSee('data-test="booking-lease-details"', false);
     }
 
     public function test_lease_can_be_created(): void

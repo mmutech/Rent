@@ -30,10 +30,6 @@ return new class extends Migration
             $table->decimal('amount', 15, 2)->change();
         });
 
-        Schema::table('invoices', function (Blueprint $table): void {
-            $table->decimal('amount', 15, 2)->change();
-        });
-
         Schema::table('renewals', function (Blueprint $table): void {
             $table->decimal('new_rent_amount', 15, 2)->change();
         });
@@ -73,10 +69,6 @@ return new class extends Migration
         Schema::table('payments', function (Blueprint $table): void {
             $table->foreign('booking_id')->references('id')->on('bookings')->restrictOnDelete();
             $table->foreign('user_id')->references('id')->on('users')->restrictOnDelete();
-        });
-
-        Schema::table('invoices', function (Blueprint $table): void {
-            $table->foreign('booking_id')->references('id')->on('bookings')->restrictOnDelete();
         });
 
         Schema::table('leases', function (Blueprint $table): void {
@@ -140,10 +132,6 @@ return new class extends Migration
             $table->dropForeign(['booking_id', 'created_by', 'updated_by']);
         });
 
-        Schema::table('invoices', function (Blueprint $table): void {
-            $table->dropForeign(['booking_id']);
-        });
-
         Schema::table('payments', function (Blueprint $table): void {
             $table->dropForeign(['booking_id', 'user_id']);
         });
@@ -168,10 +156,6 @@ return new class extends Migration
 
         Schema::table('renewals', function (Blueprint $table): void {
             $table->decimal('new_rent_amount', 8, 2)->change();
-        });
-
-        Schema::table('invoices', function (Blueprint $table): void {
-            $table->decimal('amount', 8, 2)->change();
         });
 
         Schema::table('payments', function (Blueprint $table): void {

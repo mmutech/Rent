@@ -4,6 +4,7 @@ use App\Models\PropertyCategory;
 use App\Models\Compound;
 use App\Models\Property;
 use App\Models\PropertyImage;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -40,6 +41,8 @@ new class extends Component
     // For dropdowns
     public $compounds = [];
     public $categories = [];
+    public $agents = [];
+    public array $agent_ids = [];
 
     protected function rules(): array
     {
@@ -54,6 +57,21 @@ new class extends Component
             'parking_spaces' => ['required', 'integer', 'min:0'],
             'compound_id' => ['nullable', 'exists:compounds,id'],
             'category_id' => ['nullable', 'exists:property_categories,id'],
+            'agent_ids' => [
+                'array',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_array($value) || $value === []) {
+                        return;
+                    }
+
+                    $ids = array_values(array_unique(array_map('intval', $value)));
+
+                    if (User::role('Agent')->whereIn('id', $ids)->count() !== count($ids)) {
+                        $fail('Only users with the Agent role can be assigned to a property.');
+                    }
+                },
+            ],
+            'agent_ids.*' => ['integer', 'exists:users,id'],
             'images.*' => ['nullable', 'image', 'max:2048'],
             'images' => ['nullable', 'array', 'max:10'],
         ];
@@ -93,7 +111,7 @@ new class extends Component
         }
         
         // Load the property with its images
-        $this->property = Property::with('images')->findOrFail($property->id);
+        $this->property = Property::with(['images', 'agents'])->findOrFail($property->id);
         
 
         // Fill the form with existing data
@@ -108,6 +126,12 @@ new class extends Component
         $this->status = $this->property->status;
         $this->compound_id = $this->property->compound_id;
         $this->category_id = $this->property->category_id;
+        $this->agent_ids = $this->property->agents->pluck('id')->map(fn ($id): string => (string) $id)->all();
+        $assignedAgentIds = array_map('intval', $this->agent_ids);
+        $this->agents = User::role('Agent')
+            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $assignedAgentIds))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'is_active']);
 
         // Load existing images with proper URL handling
         $this->existingImages = $this->property->images->map(function($image) {
@@ -160,11 +184,14 @@ new class extends Component
 
         $validated = $this->validate();
         $validated['updated_by'] = Auth::id();
+        $agentIds = array_map('intval', $validated['agent_ids'] ?? []);
+        unset($validated['agent_ids']);
 
         // dd($validated);
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($validated, $agentIds) {
             // Update the unit
             $this->property->update($validated);
+            $this->property->agents()->sync($agentIds);
 
             // Handle existing images to delete
             if (!empty($this->imagesToDelete)) {
@@ -279,7 +306,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Edit Property</flux:heading>
             <flux:text class="mt-1">
@@ -297,11 +324,11 @@ new class extends Component
     </div>
 
     <!-- Form -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <flux:heading size="lg">Property Details</flux:heading>
 
         <form wire:submit.prevent="updateProperty" class="flex flex-col gap-4">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:select wire:model.live="compound_id" label="Compound">
                     <option value="">None</option>
                     @foreach($this->compounds as $compound)
@@ -317,7 +344,7 @@ new class extends Component
                 </flux:select>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model.live="title" label="Title" placeholder="Enter property title" />
                 <flux:input wire:model.live="amount" label="Amount" placeholder="Enter property amount" type="number" step="0.01" />
                 
@@ -328,13 +355,54 @@ new class extends Component
                 <flux:input wire:model.live="parking_spaces" label="Parking Spaces" placeholder="Enter number of parking spaces" type="number" />
             </div>
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:textarea wire:model.live="description" label="Description" placeholder="Enter property description" />
+            </div>
+
+            <!-- Managing Agents Section -->
+            <div class="rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700" data-test="property-agents-selector">
+                <div class="mb-3">
+                    <flux:heading size="md">Managing Agents ({{ count($agent_ids) }})</flux:heading>
+                    <flux:text class="mt-1 text-sm">
+                        Assign one or more agents to manage this property. An agent can manage multiple properties.
+                    </flux:text>
+                </div>
+
+                @if($agents->isEmpty())
+                    <flux:text class="text-sm text-neutral-500">No active agents available yet.</flux:text>
+                @else
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach($agents as $agent)
+                            <label class="flex cursor-pointer items-start gap-2 rounded-md border border-neutral-100 p-2 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-800/50" wire:key="property-agent-{{ $agent->id }}">
+                                <input
+                                    type="checkbox"
+                                    wire:model="agent_ids"
+                                    value="{{ $agent->id }}"
+                                    @checked(in_array((string) $agent->id, array_map('strval', $agent_ids), true))
+                                    class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-medium text-neutral-800 dark:text-neutral-200">{{ $agent->name }}</span>
+                                    <span class="block text-xs text-neutral-500">
+                                        {{ $agent->email }}
+                                        @if (! $agent->is_active)
+                                            · Inactive
+                                        @endif
+                                    </span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
+
+                @error('agent_ids')
+                    <flux:text class="mt-2 text-sm text-red-600">{{ $message }}</flux:text>
+                @enderror
             </div>
 
             <!-- Existing Images Section -->
             @if(!empty($existingImages))
-                <div class="rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+                <div class="rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                     <div class="mb-4">
                         <flux:heading size="md">Existing Images</flux:heading>
                         <flux:text class="mt-1 text-sm">
@@ -344,7 +412,7 @@ new class extends Component
 
                     <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                         @foreach($existingImages as $image)
-                            <div class="relative rounded-lg border border-neutral-200 p-2 dark:border-neutral-700">
+                            <div class="relative rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-2 dark:border-neutral-700">
                                 <img src="{{ $image['image_url'] ?? Storage::url($image['image_path']) }}" 
                                     alt="Existing image for {{ $property->title }}"
                                     class="h-32 w-full rounded-lg object-cover" 
@@ -376,7 +444,7 @@ new class extends Component
             @endif
 
             <!-- New Images Section -->
-            <div class="rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <div class="mb-4">
                     <flux:heading size="md">Add New Images</flux:heading>
                     <flux:text class="mt-1 text-sm">
@@ -393,7 +461,7 @@ new class extends Component
                 @if(!empty($images))
                     <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                         @foreach($images as $index => $image)
-                            <div class="relative rounded-lg border border-neutral-200 p-2 dark:border-neutral-700">
+                            <div class="relative rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-2 dark:border-neutral-700">
                                 <img src="{{ $image->temporaryUrl() }}" 
                                      alt="New image {{ $index + 1 }}" 
                                      class="h-32 w-full rounded-lg object-cover" />

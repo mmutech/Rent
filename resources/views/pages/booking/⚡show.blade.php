@@ -53,8 +53,7 @@ new class extends Component
             'property.category',
             'agent',
             'payments',
-            'invoice',
-            'lease',
+            'lease.createdBy',
         ])->findOrFail($booking->id);
 
         $this->bookingId = $this->booking->id;
@@ -92,8 +91,7 @@ new class extends Component
             'property.category',
             'agent',
             'payments',
-            'invoice',
-            'lease',
+            'lease.createdBy',
         ]);
         $this->tenant = $this->booking->user;
         $this->property = $this->booking->property;
@@ -292,7 +290,7 @@ new class extends Component
     {
         abort_unless(auth()->user()->hasPermissionTo('delete-booking'), 403);
 
-        if ($this->booking->payments()->exists() || $this->booking->invoice()->exists() || $this->booking->lease()->exists() || Renewal::where('booking_id', $this->booking->id)->exists()) {
+        if ($this->booking->payments()->exists() || $this->booking->lease()->exists() || Renewal::where('booking_id', $this->booking->id)->exists()) {
             session()->flash('error', 'This booking has related records and cannot be deleted.');
             Flux::modal('delete-booking')->close();
 
@@ -415,7 +413,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4" @if($booking->status === 'Pending') wire:poll.15s="refreshState" @endif>
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <div class="flex items-center gap-3">
                 <flux:heading size="xl">Booking Details</flux:heading>
@@ -553,12 +551,119 @@ new class extends Component
         </div>
     </div>
 
+    <!-- Lease Details Section -->
+    @php($lease = $booking->lease)
+    @if($lease && (auth()->user()->can('view-lease') || auth()->user()->can('print-lease') || auth()->user()->can('update-lease')))
+        <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800/50" data-test="booking-lease-details">
+            <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-wrap items-center gap-3">
+                    <flux:heading size="lg">Lease Details</flux:heading>
+                    @can('view-lease')
+                        <x-status-badge :status="$lease->status" />
+                    @endcan
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    @can('print-lease')
+                        <flux:button variant="primary" icon="printer" size="sm" :href="route('lease.print', $lease)" data-test="print-lease">
+                            Print Lease
+                        </flux:button>
+                    @endcan
+                    @can('view-lease')
+                        <flux:button variant="outline" icon="eye" size="sm" :href="route('lease.show', $lease)" wire:navigate>
+                            View Lease
+                        </flux:button>
+                    @endcan
+                    @can('update-lease')
+                        <flux:button variant="ghost" icon="pencil-square" size="sm" :href="route('lease.edit', $lease)" wire:navigate>
+                            Edit Lease
+                        </flux:button>
+                    @endcan
+                </div>
+            </div>
+
+            @can('view-lease')
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <flux:text class="text-sm font-medium text-neutral-500">Lease Reference</flux:text>
+                        <flux:text class="mt-1 font-mono font-medium">{{ $lease->reference_number }}</flux:text>
+                    </div>
+                    <div>
+                        <flux:text class="text-sm font-medium text-neutral-500">Lease Type</flux:text>
+                        <flux:text class="mt-1 font-medium">{{ $lease->lease_type }}</flux:text>
+                    </div>
+                    <div>
+                        <flux:text class="text-sm font-medium text-neutral-500">Payment Frequency</flux:text>
+                        <flux:text class="mt-1 font-medium">{{ $lease->payment_frequency }}</flux:text>
+                    </div>
+                    <div>
+                        <flux:text class="text-sm font-medium text-neutral-500">Lease Term</flux:text>
+                        <flux:text class="mt-1 font-medium">{{ $this->formatDate($booking->start_date) }} - {{ $this->formatDate($booking->end_date) }}</flux:text>
+                        <flux:text class="mt-0.5 text-xs text-neutral-500">{{ $this->getBookingDuration($booking->start_date, $booking->end_date) }} · Total {{ $this->getFormattedPrice($booking->total_price) }}</flux:text>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <flux:text class="text-sm font-medium text-neutral-500">Signatures</flux:text>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <span class="inline-flex items-center gap-2 rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700 dark:bg-neutral-700/50 dark:text-neutral-200">
+                            Tenant
+                            <flux:badge size="sm" :color="$lease->signed_by_tenant ? 'green' : 'amber'">{{ $lease->signed_by_tenant ? 'Signed' : 'Pending' }}</flux:badge>
+                        </span>
+                        <span class="inline-flex items-center gap-2 rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700 dark:bg-neutral-700/50 dark:text-neutral-200">
+                            Landlord
+                            <flux:badge size="sm" :color="$lease->signed_by_landlord ? 'green' : 'amber'">{{ $lease->signed_by_landlord ? 'Signed' : 'Pending' }}</flux:badge>
+                        </span>
+                        @if($booking->agent || $lease->signed_by_agent)
+                            <span class="inline-flex items-center gap-2 rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700 dark:bg-neutral-700/50 dark:text-neutral-200">
+                                Agent
+                                <flux:badge size="sm" :color="$lease->signed_by_agent ? 'green' : 'amber'">{{ $lease->signed_by_agent ? 'Signed' : 'Pending' }}</flux:badge>
+                            </span>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                        <flux:text class="text-sm font-medium text-neutral-500">Terms &amp; Conditions</flux:text>
+                        <p class="mt-1 whitespace-pre-line text-sm text-neutral-800 dark:text-neutral-200">{{ $lease->terms_and_conditions ?: 'No terms provided.' }}</p>
+                    </div>
+                    <div>
+                        <flux:text class="text-sm font-medium text-neutral-500">Notes</flux:text>
+                        <p class="mt-1 whitespace-pre-line text-sm text-neutral-800 dark:text-neutral-200">{{ $lease->notes ?: 'No notes.' }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-neutral-200 pt-3 text-xs text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+                    <span>Created by {{ $lease->createdBy?->name ?? 'N/A' }}</span>
+                    <span>Created {{ $this->formatDateTime($lease->created_at) }}</span>
+                    @if($lease->updated_at && $lease->updated_at != $lease->created_at)
+                        <span>Updated {{ $this->formatDateTime($lease->updated_at) }}</span>
+                    @endif
+                </div>
+            @endcan
+        </div>
+    @elseif(! $lease && auth()->user()->can('view-lease'))
+        <div class="rounded-xl border border-dashed border-neutral-300 bg-white dark:bg-transparent p-4 dark:border-neutral-700" data-test="booking-lease-empty">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <flux:heading size="lg">Lease Details</flux:heading>
+                    <flux:text class="mt-1">No lease agreement has been created for this booking yet. Confirming a payment (status Completed) automatically creates a lease if one does not already exist.</flux:text>
+                </div>
+                @can('create-lease')
+                    <flux:button variant="outline" icon="plus" size="sm" :href="route('lease.create')" wire:navigate>
+                        Create Lease
+                    </flux:button>
+                @endcan
+            </div>
+        </div>
+    @endif
+
     <!-- Main Content -->
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <!-- Left Column - Booking Info -->
         <div class="lg:col-span-2">
             <!-- Booking Information -->
-            <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-xl border bg-white border-neutral-200 p-4 dark:border-neutral-700">
                 <flux:heading size="lg" class="mb-4">Booking Information</flux:heading>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -621,7 +726,7 @@ new class extends Component
             </div>
 
             <!-- Payments Section -->
-            <div class="mt-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="mt-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <div class="flex items-center justify-between mb-4">
                     <flux:heading size="lg">Payments</flux:heading>
                     @can('create-payment')
@@ -707,8 +812,38 @@ new class extends Component
 
         <!-- Right Column - Related Info -->
         <div class="lg:col-span-1">
+            <!-- Actions -->
+            <div class="mb-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
+                <flux:heading size="lg" class="mb-4">Actions</flux:heading>
+                
+                <div class="flex flex-col gap-2">
+                    @can('update-booking')
+                        @if($booking->status === 'Pending')
+                            <flux:button variant="primary" icon="check" size="sm" class="w-full"  wire:click="confirmBooking({{ $booking->id }})">
+                                Confirm Booking
+                            </flux:button>
+                        @endif
+
+                        @if(in_array($booking->status, ['Pending', 'Confirmed'], true))
+                            <flux:button variant="danger" icon="x-circle" size="sm" class="w-full" wire:click="confirmCancel({{ $booking->id }})">
+                                Cancel Booking
+                            </flux:button>
+                        @endif
+                    @endcan
+
+                    <flux:button variant="primary" icon="printer" size="sm" class="w-full" onclick="window.print()">
+                        Print Booking
+                    </flux:button>
+
+                    @can('update-booking')
+                        <flux:button variant="primary" icon="pencil-square" size="sm" :href="route('booking.edit', $booking->id)" class="w-full">
+                            Edit Booking
+                        </flux:button>
+                    @endcan
+                </div>
+            </div>
             <!-- Tenant Information -->
-            <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:heading size="lg" class="mb-4">Tenant</flux:heading>
 
                 @if($tenant)
@@ -752,7 +887,7 @@ new class extends Component
             </div>
 
             <!-- Property Information -->
-            <div class="mt-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="mt-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:heading size="lg" class="mb-4">Property</flux:heading>
 
                 @if($property)
@@ -809,7 +944,7 @@ new class extends Component
 
             <!-- Agent Information -->
             @if($agent)
-                <div class="mt-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+                <div class="mt-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                     <flux:heading size="lg" class="mb-4">Agent</flux:heading>
 
                     <div class="flex items-center gap-3">
@@ -830,37 +965,6 @@ new class extends Component
                     @endif
                 </div>
             @endif
-
-            <!-- Actions -->
-            <div class="mt-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
-                <flux:heading size="lg" class="mb-4">Actions</flux:heading>
-                
-                <div class="flex flex-col gap-2">
-                    @can('update-booking')
-                        @if($booking->status === 'Pending')
-                            <flux:button variant="primary" icon="check" size="sm" class="w-full"  wire:click="confirmBooking({{ $booking->id }})">
-                                Confirm Booking
-                            </flux:button>
-                        @endif
-
-                        @if(in_array($booking->status, ['Pending', 'Confirmed'], true))
-                            <flux:button variant="danger" icon="x-circle" size="sm" class="w-full" wire:click="confirmCancel({{ $booking->id }})">
-                                Cancel Booking
-                            </flux:button>
-                        @endif
-                    @endcan
-
-                    <flux:button variant="primary" icon="printer" size="sm" class="w-full" onclick="window.print()">
-                        Print Booking
-                    </flux:button>
-                    
-                    @can('update-booking')
-                        <flux:button variant="primary" icon="pencil-square" size="sm" :href="route('booking.edit', $booking->id)" class="w-full">
-                            Edit Booking
-                        </flux:button>
-                    @endcan
-                </div>
-            </div>
         </div>
     </div>
 

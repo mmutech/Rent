@@ -16,5 +16,4 @@ require __DIR__.'/booking.php';
 require __DIR__.'/payment.php';
 require __DIR__.'/maintenance.php';
 require __DIR__.'/agent.php';
-require __DIR__.'/invoice.php';
 require __DIR__.'/lease.php';

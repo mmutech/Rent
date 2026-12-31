@@ -28,7 +28,6 @@ class AuthorizationTest extends TestCase
             'payment' => ['payment.index', 'payment.create', 'view-payment'],
             'maintenance' => ['maintenance.index', 'maintenance.create', 'view-maintenance-request'],
             'agent' => ['agent.index', 'agent.create', 'view-agent'],
-            'invoice' => ['invoice.index', 'invoice.create', 'view-invoice'],
             'lease' => ['lease.index', 'lease.create', 'view-lease'],
         ];
     }

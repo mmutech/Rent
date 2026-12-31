@@ -129,7 +129,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Edit Compound</flux:heading>
             <flux:text class="mt-1">
@@ -147,13 +147,13 @@ new class extends Component
     </div>
 
     <!-- Form -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <flux:heading size="lg">Compound Details</flux:heading>
 
         <form wire:submit="updateCompound" class="flex flex-col gap-4">
             @csrf
             
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model="name" label="Name" placeholder="Enter compound name" />
                 <flux:input wire:model="address" label="Address" placeholder="Enter compound address" />
                 <flux:input wire:model="landmark" label="Landmark" placeholder="Enter compound landmark" />
@@ -163,17 +163,17 @@ new class extends Component
                 <flux:input wire:model="total_properties" label="Total Units" placeholder="Enter total units" type="number" />
             </div>
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:textarea wire:model="description" label="Description" placeholder="Enter compound description" />
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model="google_map_url" label="Google Map URL" type="url" placeholder="Enter Google Map URL" />
                 <flux:input wire:model="latitude" label="Latitude" type="number" step="any" placeholder="Enter latitude" />
                 <flux:input wire:model="longitude" label="Longitude" type="number" step="any" placeholder="Enter longitude" />
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:checkbox wire:model="fence_walled" label="Fence/Walled" />
                 <flux:checkbox wire:model="street_lights" label="Street Lights" />
                 <flux:checkbox wire:model="playground" label="Playground" />

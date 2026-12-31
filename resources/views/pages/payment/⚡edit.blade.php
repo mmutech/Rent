@@ -73,7 +73,13 @@ new class extends Component
 
         $validated = $this->validate();
         DB::transaction(fn () => $this->payment->update($validated));
-        session()->flash('success', 'Payment updated successfully.');
+
+        session()->flash(
+            'success',
+            $validated['status'] === Payment::STATUS_COMPLETED
+                ? 'Payment updated. The booking is secured and a lease was created automatically if one did not already exist.'
+                : 'Payment updated successfully.'
+        );
         if (auth()->user()->can('view-payment')) {
             $this->redirectRoute('payment.show', $this->payment, navigate: true);
         } else {
@@ -84,13 +90,13 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex items-center justify-between rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex items-center justify-between rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <div><flux:heading size="xl">Edit Payment</flux:heading><flux:text class="mt-1">Update payment details.</flux:text></div>
         @can('view-payment')
             <flux:button variant="ghost" icon="arrow-left" :href="route('payment.show', $payment)">Back</flux:button>
         @endcan
     </div>
-    <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <form wire:submit.prevent="save" class="space-y-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <flux:select wire:model.live="booking_id" label="Booking" required>
@@ -117,6 +123,13 @@ new class extends Component
                 </flux:select>
             </div>
             <flux:textarea wire:model.live="notes" label="Notes" rows="3" />
+
+            @if($status === \App\Models\Payment::STATUS_COMPLETED)
+                <flux:callout variant="info" icon="information-circle">
+                    <flux:text>When a payment is marked as <strong>Completed</strong>, a lease is automatically created for the booking if one does not already exist.</flux:text>
+                </flux:callout>
+            @endif
+
             <div class="flex gap-2"><flux:button type="submit" variant="primary">Update Payment</flux:button>@can('view-payment')<flux:button :href="route('payment.show', $payment)" variant="ghost">Cancel</flux:button>@endcan</div>
         </form>
     </div>

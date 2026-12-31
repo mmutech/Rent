@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\Bookings\ManageBookingReservation;
+use App\Actions\Leases\GenerateLeaseForBooking;
 use Carbon\CarbonInterface;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,6 +37,7 @@ class Payment extends Model
         static::saved(function (self $payment): void {
             if ($payment->status === self::STATUS_COMPLETED && ($payment->wasRecentlyCreated || $payment->wasChanged(['status', 'booking_id']))) {
                 app(ManageBookingReservation::class)->secureWithPayment((int) $payment->booking_id);
+                app(GenerateLeaseForBooking::class)->handle((int) $payment->booking_id, null, $payment->reference_number);
 
                 $booking = Booking::query()->whereKey($payment->booking_id)->first(['id', 'status']);
 

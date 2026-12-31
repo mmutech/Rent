@@ -439,7 +439,7 @@ new #[Title('Roles')] class extends Component
                                 $groupIds = $group['permissions']->pluck('id')->all();
                                 $selectedInGroup = collect($groupIds)->filter(fn ($id): bool => $this->isPermissionSelected((int) $id))->count();
                             @endphp
-                            <div class="rounded-lg border border-slate-200 dark:border-slate-700" wire:key="group-{{ $group['key'] }}">
+                            <div class="rounded-lg border border-slate-200 bg-white dark:bg-transparent dark:border-slate-700" wire:key="group-{{ $group['key'] }}">
                                 <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
                                     <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">
                                         {{ $group['label'] }}

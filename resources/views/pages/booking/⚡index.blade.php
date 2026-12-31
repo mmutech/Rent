@@ -101,7 +101,7 @@ new class extends Component
             return;
         }
 
-        if ($this->selectedBooking->payments()->exists() || $this->selectedBooking->invoice()->exists() || $this->selectedBooking->lease()->exists() || Renewal::where('booking_id', $this->selectedBooking->id)->exists()) {
+        if ($this->selectedBooking->payments()->exists() || $this->selectedBooking->lease()->exists() || Renewal::where('booking_id', $this->selectedBooking->id)->exists()) {
             session()->flash('error', 'This booking has related records and cannot be deleted.');
             Flux::modal('delete-booking')->close();
 

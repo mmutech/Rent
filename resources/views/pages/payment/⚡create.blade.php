@@ -114,7 +114,7 @@ new class extends Component
         session()->flash(
             'success',
             $validated['status'] === Payment::STATUS_COMPLETED
-                ? 'Payment recorded. The booking is now secured.'
+                ? 'Payment recorded. The booking is now secured and a lease was created automatically if one did not already exist.'
                 : 'Payment recorded successfully.'
         );
         if (auth()->user()->can('view-payment')) {
@@ -127,7 +127,7 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Record Payment</flux:heading>
             <flux:text class="mt-1">Manually record cash, POS, or bank payments. To pay online via Topify or another gateway, use Pay Online.</flux:text>
@@ -142,7 +142,7 @@ new class extends Component
 
     <x-flash-message />
 
-    <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <form wire:submit.prevent="save" class="space-y-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -186,6 +186,12 @@ new class extends Component
             </div>
 
             <flux:textarea wire:model.live="notes" label="Notes" rows="3" placeholder="Optional notes" />
+
+            @if($status === \App\Models\Payment::STATUS_COMPLETED)
+                <flux:callout variant="info" icon="information-circle">
+                    <flux:text>When a payment is marked as <strong>Completed</strong>, a lease is automatically created for the booking if one does not already exist.</flux:text>
+                </flux:callout>
+            @endif
 
             <div class="flex items-center gap-2">
                 <flux:button type="submit" variant="primary">Save Payment</flux:button>

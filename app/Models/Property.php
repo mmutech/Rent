@@ -6,6 +6,7 @@ use Database\Factories\PropertyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -93,6 +94,17 @@ class Property extends Model
     public function images(): HasMany
     {
         return $this->hasMany(PropertyImage::class, 'property_id');
+    }
+
+    /**
+     * Agents assigned to manage this property. An agent can manage multiple properties.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function agents(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'agent_property', 'property_id', 'agent_id')
+            ->withTimestamps();
     }
 
     /** @return HasOne<PropertyImage, $this> */

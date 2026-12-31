@@ -46,11 +46,11 @@ new #[Title('Payment Status')] class extends Component
         abort_unless(auth()->user()->hasPermissionTo('view-payment'), 403);
 
         $completed = $this->runReconciliation(true);
-        $this->payment->refresh()->load(['provider', 'booking.property', 'user']);
+        $this->payment->refresh()->load(['provider', 'booking.property', 'booking.lease', 'user']);
 
         if ($this->payment->status === Payment::STATUS_COMPLETED) {
             $this->feedbackVariant = 'success';
-            $this->feedbackMessage = 'Payment confirmed! Your booking reservation is now secured.';
+            $this->feedbackMessage = 'Payment confirmed! Your booking reservation is now secured and a lease is automatically created if one did not already exist.';
 
             return;
         }
@@ -75,9 +75,9 @@ new #[Title('Payment Status')] class extends Component
         }
 
         $this->payment->markAsCompleted();
-        $this->payment->refresh()->load(['provider', 'booking.property', 'user']);
+        $this->payment->refresh()->load(['provider', 'booking.property', 'booking.lease', 'user']);
         $this->feedbackVariant = 'success';
-        $this->feedbackMessage = 'Payment marked as completed. The booking is now secured.';
+        $this->feedbackMessage = 'Payment marked as completed. The booking is now secured and a lease was automatically created if one did not already exist.';
     }
 
     private function runReconciliation(bool $force): bool
@@ -93,7 +93,7 @@ new #[Title('Payment Status')] class extends Component
 
     private function loadPayment(int $id): Payment
     {
-        return Payment::query()->with(['provider', 'booking.property', 'user'])->findOrFail($id);
+        return Payment::query()->with(['provider', 'booking.property', 'booking.lease', 'user'])->findOrFail($id);
     }
 
     public function transferDetails(): array
@@ -133,7 +133,7 @@ new #[Title('Payment Status')] class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4" @if($payment->status === \App\Models\Payment::STATUS_PENDING) wire:poll.15s="pollStatus" @endif>
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Complete Your Payment</flux:heading>
             <flux:text class="mt-1 font-mono text-sm">Reference: {{ $payment->reference_number }}</flux:text>
@@ -165,13 +165,19 @@ new #[Title('Payment Status')] class extends Component
                 Your payment of <strong>₦{{ number_format((float) $payment->amount, 2) }}</strong> was received via <strong>{{ $payment->provider?->name ?? $payment->payment_method }}</strong>
                 @if($payment->paid_at) on {{ $payment->paid_at->format('M d, Y H:i') }}@endif.
                 @if($payment->booking) Your booking is now <strong>{{ $payment->booking->status }}</strong>.@endif
+                A lease is automatically created once payment is confirmed, if one does not already exist.
             </flux:text>
             @if($payment->booking)
-                @can('view-booking')
-                    <div class="mt-3">
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @can('view-booking')
                         <flux:button size="sm" variant="primary" :href="route('booking.show', $payment->booking)" wire:navigate>View Booking</flux:button>
-                    </div>
-                @endcan
+                    @endcan
+                    @if($payment->booking->lease)
+                        @can('view-lease')
+                            <flux:button size="sm" variant="outline" icon="document-text" :href="route('lease.show', $payment->booking->lease)" wire:navigate>View Lease</flux:button>
+                        @endcan
+                    @endif
+                </div>
             @endif
         </flux:callout>
     @elseif($payment->status === \App\Models\Payment::STATUS_FAILED)
@@ -347,6 +353,9 @@ new #[Title('Payment Status')] class extends Component
                             <flux:button variant="outline" size="sm" icon="check" class="w-full" wire:click="markAsCompleted" wire:confirm="Confirm that you have verified receipt of this payment?">
                                 {{ $payment->provider?->driver === 'manual' ? 'Mark as Completed (Manual)' : 'Mark as Completed (Staff Override)' }}
                             </flux:button>
+                            <p class="text-xs text-neutral-500">
+                                Note: confirming payment automatically creates a lease for the booking if one does not already exist.
+                            </p>
                         </div>
                     @endcan
                 </div>

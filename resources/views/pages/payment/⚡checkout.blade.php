@@ -252,10 +252,10 @@ new #[Title('Pay for Booking')] class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">Pay for Booking</flux:heading>
-            <flux:text class="mt-1">Choose how you would like to pay. Online payments secure your 30-minute reservation automatically.</flux:text>
+            <flux:text class="mt-1">Choose how you would like to pay. Online payments secure your 30-minute reservation automatically, and a lease is created once payment is confirmed.</flux:text>
         </div>
         <div class="flex flex-wrap gap-2">
             @can('create-payment')

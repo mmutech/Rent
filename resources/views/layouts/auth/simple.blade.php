@@ -23,13 +23,13 @@
                         <div class="mt-14 max-w-md">
                             <p class="text-sm font-medium uppercase tracking-[0.2em] text-blue-100/70">Welcome back</p>
                             <h1 class="mt-4 text-4xl font-semibold leading-tight">Manage properties, tenants, and payments in one place.</h1>
-                            <p class="mt-4 text-base leading-7 text-blue-100/85">A clean workspace for bookings, leases, invoices, and maintenance tracking.</p>
+                            <p class="mt-4 text-base leading-7 text-blue-100/85">A clean workspace for bookings, leases, payments, and maintenance tracking.</p>
                         </div>
                     </div>
 
                     <div class="space-y-3 text-sm text-blue-100/85">
                         <div class="flex items-center gap-3"><span class="h-1.5 w-1.5 rounded-full bg-blue-200"></span><span>Track occupancy and bookings</span></div>
-                        <div class="flex items-center gap-3"><span class="h-1.5 w-1.5 rounded-full bg-blue-200"></span><span>Monitor payments and invoices</span></div>
+                        <div class="flex items-center gap-3"><span class="h-1.5 w-1.5 rounded-full bg-blue-200"></span><span>Monitor payments and leases</span></div>
                         <div class="flex items-center gap-3"><span class="h-1.5 w-1.5 rounded-full bg-blue-200"></span><span>Keep maintenance requests organized</span></div>
                     </div>
                 </div>

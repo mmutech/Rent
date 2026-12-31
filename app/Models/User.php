@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -79,6 +80,17 @@ class User extends Authenticatable implements PasskeyUser
     public function agentBookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'agent_id');
+    }
+
+    /**
+     * Properties managed by this agent. An agent can manage multiple properties.
+     *
+     * @return BelongsToMany<Property, $this>
+     */
+    public function managedProperties(): BelongsToMany
+    {
+        return $this->belongsToMany(Property::class, 'agent_property', 'agent_id', 'property_id')
+            ->withTimestamps();
     }
 
     /** @return HasMany<Payment, $this> */

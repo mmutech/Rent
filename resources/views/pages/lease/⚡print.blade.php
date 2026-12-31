@@ -132,7 +132,7 @@ new #[Title('Print Lease')] class extends Component
 };
 ?>
 
-<div class="lease-print-page">
+<div class="lease-print-page w-full">
     <style>
         @page {
             size: A4;
@@ -154,6 +154,7 @@ new #[Title('Print Lease')] class extends Component
                 print-color-adjust: exact;
             }
 
+            body,
             body > div.h-dvh,
             body > div:has(> main) {
                 display: block !important;
@@ -162,6 +163,9 @@ new #[Title('Print Lease')] class extends Component
             }
 
             body aside,
+            [data-flux-sidebar],
+            [data-flux-sidebar-backdrop],
+            [data-flux-header],
             [data-print-hide],
             .lease-print-toolbar,
             [data-flux-toast],
@@ -172,7 +176,8 @@ new #[Title('Print Lease')] class extends Component
                 display: none !important;
             }
 
-            main {
+            main,
+            [data-flux-main] {
                 display: block !important;
                 height: auto !important;
                 min-height: 0 !important;
@@ -181,7 +186,8 @@ new #[Title('Print Lease')] class extends Component
                 padding: 0 !important;
             }
 
-            main > div {
+            main > div,
+            [data-flux-main] > div {
                 max-width: none !important;
                 width: 100% !important;
                 margin: 0 !important;
@@ -218,6 +224,66 @@ new #[Title('Print Lease')] class extends Component
             .lease-terms {
                 white-space: pre-line !important;
             }
+
+            .lease-grid-2 {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 0.85rem !important;
+            }
+
+            .lease-detail-table {
+                display: table !important;
+                table-layout: fixed;
+                width: 100% !important;
+            }
+
+            .lease-detail-table tbody {
+                display: table-row-group !important;
+            }
+
+            .lease-detail-table tr {
+                display: table-row !important;
+                padding: 0 !important;
+            }
+
+            .lease-detail-table th {
+                display: table-cell !important;
+                width: 32% !important;
+                padding: 0.45rem 0.75rem 0.45rem 0 !important;
+            }
+
+            .lease-detail-table td {
+                display: table-cell !important;
+                width: auto !important;
+                padding: 0.45rem 0 !important;
+            }
+
+            .lease-section-title {
+                break-after: avoid;
+                page-break-after: avoid;
+            }
+        }
+
+        @media screen and (max-width: 639px) {
+            .lease-detail-table,
+            .lease-detail-table tbody,
+            .lease-detail-table tr,
+            .lease-detail-table th,
+            .lease-detail-table td {
+                display: block;
+                width: 100% !important;
+            }
+
+            .lease-detail-table tr {
+                padding: 0.55rem 0 !important;
+            }
+
+            .lease-detail-table th {
+                padding: 0 0 0.15rem 0 !important;
+            }
+
+            .lease-detail-table td {
+                padding: 0 !important;
+            }
         }
     </style>
 
@@ -229,8 +295,8 @@ new #[Title('Print Lease')] class extends Component
         $landlord = $this->landlord;
     @endphp
 
-    <div class="lease-print-toolbar mx-auto mb-4 flex max-w-4xl flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-wrap items-center gap-2">
+    <div class="lease-print-toolbar mx-auto mb-3 flex w-full max-w-4xl flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-slate-900 sm:mb-4 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div class="flex flex-wrap items-center gap-1 sm:gap-2">
             @can('view-lease')
                 <flux:button variant="ghost" icon="arrow-left" size="sm" :href="route('lease.show', $lease)">Back to Lease</flux:button>
             @else
@@ -242,18 +308,18 @@ new #[Title('Print Lease')] class extends Component
         </div>
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span class="text-xs text-neutral-500 dark:text-neutral-400">Print or choose &ldquo;Save as PDF&rdquo; in the print dialog.</span>
-            <flux:button variant="primary" icon="printer" size="sm" data-test="print-lease-button" onclick="window.print()">Print / Save PDF</flux:button>
+            <flux:button variant="primary" icon="printer" size="sm" class="w-full justify-center sm:w-auto" data-test="print-lease-button" onclick="window.print()">Print / Save PDF</flux:button>
         </div>
     </div>
 
-    <article class="lease-document mx-auto max-w-4xl rounded-xl border border-neutral-200 bg-white p-6 text-neutral-900 shadow-sm sm:p-10 dark:border-neutral-700">
-        <header class="flex flex-col gap-4 border-b border-neutral-300 pb-6 sm:flex-row sm:items-start sm:justify-between">
-            <div>
+    <article class="lease-document mx-auto w-full max-w-4xl rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-sm sm:p-6 md:p-8 lg:p-10 dark:border-neutral-700" style="overflow-wrap: anywhere;">
+        <header class="flex flex-col gap-4 border-b border-neutral-300 pb-5 sm:flex-row sm:items-start sm:justify-between sm:pb-6">
+            <div class="min-w-0">
                 <p class="text-xs font-semibold uppercase tracking-widest text-neutral-500">Rental Agreement</p>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight text-neutral-900">LEASE AGREEMENT</h1>
-                <p class="mt-2 text-sm font-medium text-neutral-700">Reference: {{ $lease->reference_number }}</p>
+                <h1 class="mt-1 text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl">LEASE AGREEMENT</h1>
+                <p class="mt-2 text-xs font-medium text-neutral-700 sm:text-sm">Reference: <span class="font-mono">{{ $lease->reference_number }}</span></p>
             </div>
-            <div class="text-left sm:text-right">
+            <div class="shrink-0 text-left sm:text-right">
                 <span class="inline-block rounded border border-neutral-300 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-neutral-800">
                     {{ $lease->status }}
                 </span>
@@ -262,10 +328,10 @@ new #[Title('Print Lease')] class extends Component
             </div>
         </header>
 
-        <section class="mt-6">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-800">1. Parties to this Agreement</h2>
-            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div class="lease-avoid-break rounded-lg border border-neutral-200 p-4">
+        <section class="mt-5 sm:mt-6">
+            <h2 class="lease-section-title text-sm font-bold uppercase tracking-wider text-neutral-800">1. Parties to this Agreement</h2>
+            <div class="lease-grid-2 mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                <div class="lease-avoid-break min-w-0 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-3 sm:p-4">
                     <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Landlord / Lessor</p>
                     <p class="mt-1 text-base font-bold text-neutral-900">{{ $landlord?->name ?? 'N/A' }}</p>
                     <div class="mt-2 space-y-0.5 text-xs text-neutral-700">
@@ -274,7 +340,7 @@ new #[Title('Print Lease')] class extends Component
                         @if($landlord?->address)<p>Address: {{ $landlord->address }}</p>@endif
                     </div>
                 </div>
-                <div class="lease-avoid-break rounded-lg border border-neutral-200 p-4">
+                <div class="lease-avoid-break min-w-0 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-3 sm:p-4">
                     <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Tenant / Lessee</p>
                     <p class="mt-1 text-base font-bold text-neutral-900">{{ $tenant?->name ?? 'N/A' }}</p>
                     <div class="mt-2 space-y-0.5 text-xs text-neutral-700">
@@ -283,105 +349,108 @@ new #[Title('Print Lease')] class extends Component
                         @if($tenant?->address)<p>Address: {{ $tenant->address }}</p>@endif
                     </div>
                 </div>
-            </div>
-            @if($agent)
-                <div class="lease-avoid-break mt-4 rounded-lg border border-neutral-200 p-4">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Agent / Broker</p>
-                    <p class="mt-1 text-sm font-bold text-neutral-900">{{ $agent->name }}</p>
-                    <div class="mt-1 space-y-0.5 text-xs text-neutral-700">
-                        @if($agent->phone)<p>Phone: {{ $agent->phone }}</p>@endif
-                        @if($agent->email)<p>Email: {{ $agent->email }}</p>@endif
+                @if($agent)
+                    <div class="lease-avoid-break min-w-0 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-3 sm:col-span-2 sm:p-4">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Agent / Broker</p>
+                        <p class="mt-1 text-sm font-bold text-neutral-900">{{ $agent->name }}</p>
+                        <div class="mt-1 flex flex-col gap-x-6 gap-y-0.5 text-xs text-neutral-700 sm:flex-row sm:flex-wrap">
+                            @if($agent->phone)<p>Phone: {{ $agent->phone }}</p>@endif
+                            @if($agent->email)<p>Email: {{ $agent->email }}</p>@endif
+                        </div>
                     </div>
-                </div>
-            @endif
+                @endif
+            </div>
         </section>
 
-        <section class="mt-6">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-800">2. Leased Premises and Rental Terms</h2>
-            <table class="mt-3 w-full border-collapse text-sm">
+        <section class="mt-5 sm:mt-6">
+            <h2 class="lease-section-title text-sm font-bold uppercase tracking-wider text-neutral-800">2. Leased Premises and Rental Terms</h2>
+            <table class="lease-detail-table mt-2 w-full border-collapse text-sm sm:mt-3">
                 <tbody>
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="w-1/3 py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Property</th>
-                        <td class="py-2 align-top font-medium text-neutral-900">
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Property</th>
+                        <td class="align-top font-medium text-neutral-900 sm:py-2">
                             {{ $property?->title ?? 'N/A' }}
                             @if($property?->category)
                                 <span class="text-neutral-600">({{ $property->category->name }})</span>
                             @endif
                         </td>
                     </tr>
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Property Address</th>
-                        <td class="py-2 align-top font-medium text-neutral-900">{{ $this->propertyAddress }}</td>
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Property Address</th>
+                        <td class="align-top font-medium text-neutral-900 sm:py-2">{{ $this->propertyAddress }}</td>
                     </tr>
                     @if($this->propertyFeatures !== '')
-                        <tr class="border-b border-neutral-200">
-                            <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Features</th>
-                            <td class="py-2 align-top font-medium text-neutral-900">{{ $this->propertyFeatures }}</td>
+                        <tr class="block border-b border-neutral-200 sm:table-row">
+                            <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Features</th>
+                            <td class="align-top font-medium text-neutral-900 sm:py-2">{{ $this->propertyFeatures }}</td>
                         </tr>
                     @endif
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Booking Reference</th>
-                        <td class="py-2 align-top font-medium text-neutral-900">{{ $booking?->booking_reference ?? 'N/A' }}</td>
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Booking Reference</th>
+                        <td class="align-top font-medium text-neutral-900 sm:py-2">{{ $booking?->booking_reference ?? 'N/A' }}</td>
                     </tr>
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Lease Term</th>
-                        <td class="py-2 align-top font-medium text-neutral-900">
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Lease Term</th>
+                        <td class="align-top font-medium text-neutral-900 sm:py-2">
                             {{ $booking?->start_date?->format('F j, Y') ?? 'N/A' }} &ndash; {{ $booking?->end_date?->format('F j, Y') ?? 'N/A' }}
                             <span class="text-neutral-600">({{ $this->termDuration }})</span>
                         </td>
                     </tr>
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Monthly Rent</th>
-                        <td class="py-2 align-top font-bold text-neutral-900">{{ $this->formatMoney($property?->amount) }}</td>
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Monthly Rent</th>
+                        <td class="align-top font-bold text-neutral-900 sm:py-2">{{ $this->formatMoney($property?->amount) }}</td>
                     </tr>
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Payment Frequency</th>
-                        <td class="py-2 align-top font-medium text-neutral-900">{{ $lease->payment_frequency }}</td>
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Payment Frequency</th>
+                        <td class="align-top font-medium text-neutral-900 sm:py-2">{{ $lease->payment_frequency }}</td>
                     </tr>
-                    <tr class="border-b border-neutral-200">
-                        <th scope="row" class="py-2 pr-4 text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500">Total Rent for Term</th>
-                        <td class="py-2 align-top font-bold text-neutral-900">{{ $this->formatMoney($booking?->total_price) }}</td>
+                    <tr class="block border-b border-neutral-200 sm:table-row">
+                        <th scope="row" class="w-full text-left align-top text-xs font-semibold uppercase tracking-wider text-neutral-500 sm:w-1/3 sm:py-2 sm:pr-4">Total Rent for Term</th>
+                        <td class="align-top font-bold text-neutral-900 sm:py-2">{{ $this->formatMoney($booking?->total_price) }}</td>
                     </tr>
                 </tbody>
             </table>
         </section>
 
-        <section class="mt-6">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-800">3. Terms and Conditions</h2>
-            <div class="lease-terms mt-3 whitespace-pre-line rounded-lg border border-neutral-200 p-4 text-sm leading-relaxed text-neutral-800">{{ $lease->terms_and_conditions ?: 'No specific terms and conditions have been recorded for this lease agreement.' }}</div>
+        <section class="mt-5 sm:mt-6">
+            <h2 class="lease-section-title text-sm font-bold uppercase tracking-wider text-neutral-800">3. Terms and Conditions</h2>
+            <div class="lease-terms mt-3 whitespace-pre-line rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-3 text-sm leading-relaxed text-neutral-800 sm:p-4">{{ $lease->terms_and_conditions ?: 'No specific terms and conditions have been recorded for this lease agreement.' }}</div>
         </section>
 
         @if(filled($lease->notes))
-            <section class="lease-avoid-break mt-6">
-                <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-800">4. Additional Notes</h2>
+            <section class="lease-avoid-break mt-5 sm:mt-6">
+                <h2 class="lease-section-title text-sm font-bold uppercase tracking-wider text-neutral-800">4. Additional Notes</h2>
                 <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-neutral-800">{{ $lease->notes }}</p>
             </section>
         @endif
 
-        <section class="mt-8">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-neutral-800">Signatures</h2>
+        <section class="mt-6 sm:mt-8">
+            <h2 class="lease-section-title text-sm font-bold uppercase tracking-wider text-neutral-800">Signatures</h2>
             <p class="mt-2 text-xs leading-relaxed text-neutral-600">
                 By signing below, the parties acknowledge that they have read, understood, and agreed to the terms and conditions of this lease agreement.
             </p>
-            <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div class="lease-grid-2 mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
                 @foreach($this->signatureParties as $party)
-                    <div wire:key="signature-party-{{ \Illuminate\Support\Str::slug($party['role']) }}" class="lease-avoid-break rounded-lg border border-neutral-200 p-4">
+                    <div wire:key="signature-party-{{ \Illuminate\Support\Str::slug($party['role']) }}" class="lease-avoid-break min-w-0 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-3 sm:p-4">
                         <p class="text-xs font-semibold uppercase tracking-wider text-neutral-500">{{ $party['role'] }}</p>
-                        <div class="h-14"></div>
+                        <div class="h-14 sm:h-16"></div>
                         <div class="border-b border-neutral-700"></div>
                         <p class="mt-2 text-sm font-semibold text-neutral-900">{{ $party['name'] }}</p>
                         <p class="mt-2 text-xs text-neutral-600">
                             Status: <span class="font-semibold text-neutral-900">{{ $party['signed'] ? 'Signed' : 'Pending signature' }}</span>
                         </p>
-                        <p class="mt-2 text-xs text-neutral-600">Date: ______________________________</p>
+                        <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-neutral-600">
+                            <span>Date:</span>
+                            <span class="inline-block h-3 w-28 border-b border-neutral-500 sm:w-32"></span>
+                        </p>
                     </div>
                 @endforeach
             </div>
         </section>
 
-        <footer class="mt-8 flex items-center justify-between border-t border-neutral-200 pt-3 text-xs text-neutral-500">
+        <footer class="mt-6 flex flex-col gap-1 border-t border-neutral-200 pt-3 text-xs text-neutral-500 sm:mt-8 sm:flex-row sm:items-center sm:justify-between">
             <span>{{ config('app.name', 'Rent') }} &mdash; Lease Agreement</span>
-            <span>{{ $lease->reference_number }}</span>
+            <span class="font-mono">{{ $lease->reference_number }}</span>
         </footer>
     </article>
 

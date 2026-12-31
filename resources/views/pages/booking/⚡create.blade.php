@@ -244,7 +244,7 @@ new class extends Component
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">New Booking</flux:heading>
             <flux:text class="mt-1">
@@ -273,12 +273,12 @@ new class extends Component
     </flux:callout>
 
     <!-- Form -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <flux:heading size="lg">Booking Details</flux:heading>
 
         <form wire:submit.prevent="createBooking" class="flex flex-col gap-4">
             <!-- Select Tenant & Property -->
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 @if($isTenant)
                     <flux:input label="Tenant" :value="auth()->user()->name" readonly disabled />
                 @else
@@ -332,7 +332,7 @@ new class extends Component
             @endif
 
             <!-- Date Selection -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:input wire:model.live="start_date" label="Start Date" type="date" required />
                 <flux:input wire:model.live="end_date" label="End Date" type="date" required />
                 <div>
@@ -371,7 +371,7 @@ new class extends Component
 
             <!-- Agent Field - Always Visible -->
             @if(!auth()->user()->hasRole(['Agent', 'Tenant']))
-                <div class="grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+                <div class="grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                     <flux:select wire:model.live="agent_id" label="Assigned Agent (Optional)">
                         <option value="">Select agent...</option>
                         @foreach($agents as $agent)
@@ -384,7 +384,7 @@ new class extends Component
                 </div>
             @endif
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:textarea wire:model.live="notes" label="Notes" placeholder="Enter any additional notes..." rows="3" />
             </div>
 
@@ -406,7 +406,7 @@ new class extends Component
 
     <!-- Quick Actions -->
     @canany(['create-tenant', 'create-property'])
-        <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+        <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
             <div class="flex flex-wrap gap-2">
                 @can('create-tenant')
                     <flux:button variant="ghost" icon="user-plus" size="sm" :href="route('tenant.create')">

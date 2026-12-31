@@ -4,6 +4,7 @@ use App\Models\Booking;
 use App\Models\Lease;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 new class extends Component
@@ -41,13 +42,16 @@ new class extends Component
 
         $this->lease = $lease;
         $this->fill($lease->only(['booking_id', 'lease_type', 'status', 'payment_frequency', 'terms_and_conditions', 'notes', 'signed_by_tenant', 'signed_by_agent', 'signed_by_landlord']));
-        $this->bookings = Booking::with('user', 'property')->latest()->get();
+        $this->bookings = Booking::with('user', 'property')
+            ->where(fn ($query) => $query->whereDoesntHave('lease')->orWhere('bookings.id', $lease->booking_id))
+            ->latest()
+            ->get();
     }
 
     protected function rules(): array
     {
         return [
-            'booking_id' => ['required', 'exists:bookings,id'],
+            'booking_id' => ['required', 'exists:bookings,id', Rule::unique('leases', 'booking_id')->ignore($this->lease->id)],
             'lease_type' => ['required', 'string', 'max:100'],
             'status' => ['required', 'in:Draft,Completed,Terminated,Expired'],
             'payment_frequency' => ['required', 'string', 'max:100'],
@@ -81,7 +85,7 @@ new class extends Component
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
-    <div class="flex items-center justify-between rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex items-center justify-between rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <div>
             <flux:heading size="xl">Edit Lease</flux:heading>
             <flux:text class="mt-1">{{ $lease->reference_number }}</flux:text>
@@ -91,7 +95,7 @@ new class extends Component
         @endcan
     </div>
 
-    <div class="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <form wire:submit.prevent="save" class="space-y-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <flux:select wire:model.live="booking_id" label="Booking" required>
@@ -110,7 +114,7 @@ new class extends Component
             </div>
             <flux:textarea wire:model.live="terms_and_conditions" label="Terms and Conditions" rows="5" />
             <flux:textarea wire:model.live="notes" label="Notes" rows="3" />
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:checkbox wire:model.live="signed_by_tenant" label="Signed by Tenant" />
                 <flux:checkbox wire:model.live="signed_by_agent" label="Signed by Agent" />
                 <flux:checkbox wire:model.live="signed_by_landlord" label="Signed by Landlord" />

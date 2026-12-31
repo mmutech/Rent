@@ -2,7 +2,6 @@
 
 use App\Models\Booking;
 use App\Models\Compound;
-use App\Models\Invoice;
 use App\Models\MaintenanceRequest;
 use App\Models\Payment;
 use App\Models\Property;
@@ -102,17 +101,14 @@ new class extends Component
             <flux:heading size="lg">Operations</flux:heading>
             <flux:text class="mt-1">Quick system status.</flux:text>
             <div class="mt-4 space-y-3">
-                @can('view-compound')
-                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm">Compounds</span><span class="font-semibold">{{ Compound::count() }}</span></div>
-                @endcan
                 @can('view-maintenance-request')
-                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm">Open maintenance</span><span class="font-semibold">{{ MaintenanceRequest::where('status', '!=', 'Completed')->count() }}</span></div>
+                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm"><a href="{{ route('maintenance.index') }}" class="hover:underline" wire:navigate>Open maintenance</a></span><span class="font-semibold">{{ MaintenanceRequest::where('status', '!=', 'Completed')->count() }}</span></div>
                 @endcan
-                @can('view-invoice')
-                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm">Pending invoices</span><span class="font-semibold">{{ Invoice::where('status', 'Pending')->count() }}</span></div>
+                @can('view-compound')
+                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm"><a href="{{ route('compound.index') }}" class="hover:underline" wire:navigate>Compounds</a></span><span class="font-semibold">{{ Compound::count() }}</span></div>
                 @endcan
                 @can('view-property')
-                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm">Occupied properties</span><span class="font-semibold">{{ Property::where('status', 'Occupied')->count() }}</span></div>
+                    <div class="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><span class="text-sm"><a href="{{ route('property.index') }}" class="hover:underline" wire:navigate>Occupied properties</a></span><span class="font-semibold">{{ Property::where('status', 'Occupied')->count() }}</span></div>
                 @endcan
             </div>
             <div class="mt-4 grid grid-cols-2 gap-2">

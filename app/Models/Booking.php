@@ -147,16 +147,6 @@ class Booking extends Model
     }
 
     /**
-     * Get the invoice associated with the booking.
-     *
-     * @return HasOne<Invoice, $this>
-     */
-    public function invoice(): HasOne
-    {
-        return $this->hasOne(Invoice::class);
-    }
-
-    /**
      * Get the lease/contract associated with the booking.
      *
      * @return HasOne<Lease, $this>

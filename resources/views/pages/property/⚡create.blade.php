@@ -4,6 +4,7 @@ use App\Models\Property;
 use App\Models\Compound;
 use App\Models\PropertyCategory;
 use App\Models\PropertyImage;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -37,6 +38,8 @@ new class extends Component
     // For dropdowns
     public $compounds = [];
     public $categories = [];
+    public $agents = [];
+    public array $agent_ids = [];
 
     protected function rules(): array
     {
@@ -52,6 +55,21 @@ new class extends Component
             'status' => ['required', 'string', 'in:Available,Occupied,Reserved,Under_Maintenance'],
             'compound_id' => ['required', 'exists:compounds,id'],
             'category_id' => ['required', 'exists:property_categories,id'],
+            'agent_ids' => [
+                'array',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_array($value) || $value === []) {
+                        return;
+                    }
+
+                    $ids = array_values(array_unique(array_map('intval', $value)));
+
+                    if (User::role('Agent')->whereIn('id', $ids)->count() !== count($ids)) {
+                        $fail('Only users with the Agent role can be assigned to a property.');
+                    }
+                },
+            ],
+            'agent_ids.*' => ['integer', 'exists:users,id'],
             'images' => ['required', 'array', 'min:1', 'max:10'], // ✅ At least 1 image required
             'images.*' => ['image', 'max:' . $this->maxFileSize], // Max 10 images
         ];
@@ -90,9 +108,12 @@ new class extends Component
         $validated = $this->validate();
 
         $validated['created_by'] = Auth::id();
+        $agentIds = array_map('intval', $validated['agent_ids'] ?? []);
+        unset($validated['agent_ids']);
 
-        DB::transaction(function () use ($validated) {
-           $property = Property::create($validated);
+        DB::transaction(function () use ($validated, $agentIds) {
+            $property = Property::create($validated);
+            $property->agents()->sync($agentIds);
 
             // Handle image uploads
             if (!empty($this->images)) {
@@ -164,13 +185,15 @@ new class extends Component
             
             $this->categories = PropertyCategory::all();
         }
+
+        $this->agents = User::role('Agent')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']);
     }
 };
 ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-4">
     <!-- Header -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <flux:heading size="xl">New Property</flux:heading>
             <flux:text class="mt-1">
@@ -191,11 +214,11 @@ new class extends Component
     <x-flash-message />
 
     <!-- Form -->
-    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
+    <div class="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
         <flux:heading size="lg">Property Details</flux:heading>
 
         <form wire:submit.prevent="createProperty" class="flex flex-col gap-4">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 
                 <flux:select wire:model.live="compound_id" label="Compound">
                     <option value="">None</option>
@@ -212,7 +235,7 @@ new class extends Component
                 </flux:select>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 
                 <flux:input wire:model.live="title" label="Title" placeholder="Enter property title" />
                 <flux:input wire:model.live="bedrooms" label="Bedrooms" placeholder="Enter number of bedrooms" type="number" />
@@ -223,12 +246,48 @@ new class extends Component
                 <flux:input wire:model.live="amount" label="Amount" placeholder="Enter property amount" type="number" step="0.01" />
             </div>
 
-            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="grid grid-cols-1 rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <flux:textarea wire:model.live="description" label="Description" placeholder="Enter property description" />
             </div>
 
+            <!-- Managing Agents Section -->
+            <div class="rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700" data-test="property-agents-selector">
+                <div class="mb-3">
+                    <flux:heading size="md">Managing Agents ({{ count($agent_ids) }})</flux:heading>
+                    <flux:text class="mt-1 text-sm">
+                        Assign one or more agents to manage this property. An agent can manage multiple properties.
+                    </flux:text>
+                </div>
+
+                @if($agents->isEmpty())
+                    <flux:text class="text-sm text-neutral-500">No active agents available yet.</flux:text>
+                @else
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach($agents as $agent)
+                            <label class="flex cursor-pointer items-start gap-2 rounded-md border border-neutral-100 p-2 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-800/50" wire:key="property-agent-{{ $agent->id }}">
+                                <input
+                                    type="checkbox"
+                                    wire:model="agent_ids"
+                                    value="{{ $agent->id }}"
+                                    @checked(in_array((string) $agent->id, array_map('strval', $agent_ids), true))
+                                    class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-medium text-neutral-800 dark:text-neutral-200">{{ $agent->name }}</span>
+                                    <span class="block text-xs text-neutral-500">{{ $agent->email }}</span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
+
+                @error('agent_ids')
+                    <flux:text class="mt-2 text-sm text-red-600">{{ $message }}</flux:text>
+                @enderror
+            </div>
+
             <!-- Images Section -->
-            <div class="rounded-lg border border-neutral-200 p-4 dark:border-neutral-700">
+            <div class="rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-4 dark:border-neutral-700">
                 <div class="mb-4">
                     <flux:heading size="md">Property Images</flux:heading>
                     <flux:text class="mt-1 text-sm">
@@ -245,7 +304,7 @@ new class extends Component
                 @if(!empty($images))
                     <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                         @foreach($images as $index => $image)
-                            <div class="relative rounded-lg border border-neutral-200 p-2 dark:border-neutral-700">
+                            <div class="relative rounded-lg border border-neutral-200 bg-white dark:bg-transparent p-2 dark:border-neutral-700">
                                 <img src="{{ $image->temporaryUrl() }}" 
                                      alt="Unit image {{ $index + 1 }}" 
                                      class="h-32 w-full rounded-lg object-cover" />
